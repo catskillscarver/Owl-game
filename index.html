@@ -1,0 +1,2993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Mother Owl — Flight & Hunt</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      font-family: 'Baskerville', 'Libre Baskerville', Georgia, 'Times New Roman', serif;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1a2118;
+      color: #2c2016;
+      touch-action: none;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    #hud {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      left: max(14px, env(safe-area-inset-left));
+      right: max(14px, env(safe-area-inset-right));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-hp-card {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 9px 15px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, rgba(247, 239, 224, 0.96) 0%, rgba(235, 222, 198, 0.96) 100%);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 2px solid #4a3525;
+      box-shadow: 0 4px 12px rgba(24, 16, 10, 0.28), inset 0 1px 0 rgba(255, 250, 240, 0.75);
+      min-width: 225px;
+      max-width: 330px;
+      flex: 0 1 305px;
+      transition: transform 0.12s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .hud-hp-card.low-hp {
+      border-color: #9e2a2b;
+      box-shadow: 0 4px 14px rgba(158, 42, 43, 0.36), inset 0 1px 0 rgba(255, 250, 240, 0.6);
+    }
+
+    .hud-hp-card.heal-flash {
+      transform: translateY(-1px);
+      box-shadow: 0 5px 16px rgba(96, 108, 56, 0.42), inset 0 1px 0 rgba(255, 250, 240, 0.8);
+    }
+
+    .hp-emblem {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: linear-gradient(180deg, #e7d8be 0%, #d8c39e 100%);
+      border: 1.5px solid #6b4e35;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: #606c38;
+      box-shadow: inset 0 1px 0 rgba(255, 252, 245, 0.6);
+    }
+
+    .hp-emblem svg {
+      width: 15px;
+      height: 15px;
+      fill: currentColor;
+    }
+
+    .hp-content {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .hp-header-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      line-height: 1.1;
+    }
+
+    .hp-title-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .hp-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #4a3525;
+      white-space: nowrap;
+    }
+
+    .flight-badge {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(127, 79, 36, 0.16);
+      border: 1px solid rgba(107, 78, 53, 0.45);
+      color: #6f3f19;
+      white-space: nowrap;
+    }
+
+    .flight-badge.hard-flight {
+      background: rgba(158, 42, 43, 0.16);
+      border-color: rgba(158, 42, 43, 0.5);
+      color: #8c2223;
+    }
+
+    .hp-value {
+      font-size: 13.5px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #2c2016;
+      white-space: nowrap;
+    }
+
+    .hp-value span {
+      font-size: 11px;
+      font-weight: 600;
+      color: #6b533e;
+    }
+
+    .hp-track {
+      position: relative;
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: #d5c4a6;
+      border: 1px solid #6b4e35;
+      overflow: hidden;
+      box-shadow: inset 0 1px 2px rgba(44, 32, 22, 0.22);
+    }
+
+    .hp-fill {
+      height: 100%;
+      width: 65%;
+      background: linear-gradient(90deg, #4f5d2f 0%, #606c38 55%, #8a9a5b 100%);
+      transition: width 0.1s linear;
+    }
+
+    .hp-ticks {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      justify-content: space-evenly;
+      pointer-events: none;
+    }
+
+    .hp-ticks i {
+      width: 1px;
+      height: 100%;
+      background: rgba(44, 32, 22, 0.2);
+    }
+
+    .hud-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .hud-icon-btn {
+      appearance: none;
+      width: 42px;
+      height: 42px;
+      border: 2px solid #4a3525;
+      background: linear-gradient(180deg, rgba(247, 239, 224, 0.96) 0%, rgba(235, 222, 198, 0.96) 100%);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #3d2b1f;
+      border-radius: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(24, 16, 10, 0.28), inset 0 1px 0 rgba(255, 250, 240, 0.75);
+      transition: transform 0.1s ease, background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .hud-icon-btn svg {
+      width: 20px;
+      height: 20px;
+      fill: currentColor;
+    }
+
+    .hud-icon-btn.is-muted {
+      color: #8c4a32;
+      border-color: #6b4432;
+      background: linear-gradient(180deg, rgba(240, 228, 212, 0.95) 0%, rgba(224, 208, 188, 0.95) 100%);
+    }
+
+    .hud-icon-btn:hover {
+      background: linear-gradient(180deg, #fcf7ee 0%, #efe3cc 100%);
+    }
+
+    .hud-icon-btn:active {
+      transform: translateY(1px);
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(20, 15, 10, 0.56);
+      z-index: 20;
+      transition: opacity 0.25s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .card-icon-wrap {
+      position: relative;
+      width: 148px;
+      height: 148px;
+      margin: 0 auto 16px auto;
+      border-radius: 30px;
+      overflow: hidden;
+      border: 3px solid #4a3525;
+      box-shadow: 0 10px 24px rgba(20, 13, 8, 0.35), inset 0 1px 0 rgba(255, 250, 240, 0.6);
+      background: #232b1e;
+    }
+
+    .card-icon-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .card {
+      max-width: 440px;
+      width: 100%;
+      padding: 28px 26px;
+      border-radius: 20px;
+      background: linear-gradient(180deg, rgba(248, 240, 225, 0.98) 0%, rgba(235, 221, 196, 0.98) 100%);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 2.5px solid #4a3525;
+      box-shadow: 0 16px 36px rgba(20, 13, 8, 0.36), inset 0 1px 0 rgba(255, 251, 242, 0.85);
+      text-align: center;
+    }
+
+    .card-crest {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 12px;
+      margin-bottom: 10px;
+      border-radius: 999px;
+      background: rgba(188, 108, 37, 0.14);
+      border: 1px solid rgba(154, 86, 28, 0.4);
+      color: #8c4a19;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .card h1 {
+      font-size: 27px;
+      font-weight: 700;
+      color: #2c2016;
+      margin-bottom: 10px;
+      letter-spacing: -0.01em;
+    }
+
+    .card p {
+      font-size: 15.5px;
+      line-height: 1.58;
+      font-weight: 400;
+      color: #4d3928;
+      margin-bottom: 18px;
+    }
+
+    .best-record-pill {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin: 0 auto 18px auto;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(96, 108, 56, 0.14);
+      border: 1px solid rgba(79, 93, 47, 0.38);
+      color: #3e4b22;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+
+    .primary-btn {
+      appearance: none;
+      width: 100%;
+      padding: 13px 20px;
+      border-radius: 13px;
+      border: 2px solid #3a2618;
+      background: linear-gradient(180deg, #7f4f24 0%, #583118 100%);
+      color: #fdf6e7;
+      font-size: 16.5px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      box-shadow: 0 5px 14px rgba(36, 22, 12, 0.28), inset 0 1px 0 rgba(244, 196, 132, 0.35);
+      transition: transform 0.1s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .primary-btn:hover {
+      background: linear-gradient(180deg, #935c2b 0%, #683b1d 100%);
+      box-shadow: 0 6px 16px rgba(36, 22, 12, 0.34), inset 0 1px 0 rgba(244, 196, 132, 0.45);
+    }
+
+    .primary-btn:active {
+      transform: translateY(1px);
+    }
+
+    #reunionBanner {
+      position: fixed;
+      bottom: max(28px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 20px 28px;
+      border-radius: 20px;
+      background: linear-gradient(180deg, rgba(248, 240, 225, 0.98) 0%, rgba(235, 221, 196, 0.98) 100%);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 2.5px solid #4a3525;
+      box-shadow: 0 16px 36px rgba(20, 13, 8, 0.36), inset 0 1px 0 rgba(255, 251, 242, 0.85);
+      text-align: center;
+      z-index: 15;
+      pointer-events: auto;
+      min-width: 315px;
+      max-width: 92vw;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    #reunionBanner.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, 16px);
+    }
+
+    #reunionBanner h2 {
+      font-size: 23px;
+      font-weight: 700;
+      color: #2c2016;
+      margin-bottom: 6px;
+    }
+
+    #reunionBanner p {
+      font-size: 14.5px;
+      line-height: 1.48;
+      font-weight: 400;
+      color: #4d3928;
+      margin-bottom: 10px;
+    }
+
+    .next-flight-preview {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #7c3f18;
+      background: rgba(188, 108, 37, 0.13);
+      border: 1px solid rgba(154, 86, 28, 0.34);
+      border-radius: 10px;
+      padding: 7px 12px;
+      margin-bottom: 14px;
+    }
+
+    #reunionBanner .primary-btn {
+      padding: 11px 18px;
+      font-size: 15.5px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <div id="hud">
+    <div class="hud-hp-card" id="hpCard">
+      <div class="hp-emblem" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+        </svg>
+      </div>
+      <div class="hp-content">
+        <div class="hp-header-row">
+          <div class="hp-title-group">
+            <span class="hp-title">Mother Owl</span>
+            <span class="flight-badge" id="flightBadge">Flight 1</span>
+          </div>
+          <span class="hp-value" id="hpText">65 <span>/ 100</span></span>
+        </div>
+        <div class="hp-track">
+          <div class="hp-fill" id="hpFill"></div>
+          <div class="hp-ticks"><i></i><i></i><i></i></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-controls">
+      <button class="hud-icon-btn" id="musicBtn" type="button" aria-label="Mute music" title="Toggle Sound">
+        <svg id="iconVolumeOn" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+        </svg>
+        <svg id="iconVolumeMuted" viewBox="0 0 24 24" aria-hidden="true" style="display: none;">
+          <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Start & Game Over Overlay -->
+  <div class="overlay" id="menuOverlay">
+    <div class="card">
+      <div class="card-icon-wrap" id="cardIconWrap" style="display: none;">
+        <img id="cardIconImg" alt="Mother Owl" />
+      </div>
+      <div class="card-crest" id="menuCrest">Catskills Woodland</div>
+      <h1 id="menuTitle">Mother Owl</h1>
+      <p id="menuSubtitle">Survive a 90-second dusk flight through the Catskills—hunt forest and aerial prey for stamina, watch out for lethal bobcat ambushes, and evade crow packs and diving hawks to reach your three owlets.</p>
+      <div class="best-record-pill" id="bestRecordPill"></div>
+      <button class="primary-btn" id="startBtn" type="button">Play</button>
+    </div>
+  </div>
+
+  <div id="reunionBanner" class="hidden">
+    <h2 id="reunionHeading">Safe at the Nest!</h2>
+    <p id="reunionStats">You returned home safely to your three owlets in the Catskills oak.</p>
+    <div class="next-flight-preview" id="nextFlightPreview">Next: Flight 2 — Deeper Dusk &amp; Faster Predators</div>
+    <button class="primary-btn" id="playAgainBtn" type="button">Fly Again (Flight 2)</button>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const hpCard = document.getElementById('hpCard');
+      const hpFill = document.getElementById('hpFill');
+      const hpText = document.getElementById('hpText');
+      const flightBadge = document.getElementById('flightBadge');
+      const musicBtn = document.getElementById('musicBtn');
+      const iconVolumeOn = document.getElementById('iconVolumeOn');
+      const iconVolumeMuted = document.getElementById('iconVolumeMuted');
+
+      const menuOverlay = document.getElementById('menuOverlay');
+      const cardIconWrap = document.getElementById('cardIconWrap');
+      const cardIconImg = document.getElementById('cardIconImg');
+      const menuCrest = document.getElementById('menuCrest');
+      const menuTitle = document.getElementById('menuTitle');
+      const menuSubtitle = document.getElementById('menuSubtitle');
+      const bestRecordPill = document.getElementById('bestRecordPill');
+      const startBtn = document.getElementById('startBtn');
+      const reunionBanner = document.getElementById('reunionBanner');
+      const reunionHeading = document.getElementById('reunionHeading');
+      const reunionStats = document.getElementById('reunionStats');
+      const nextFlightPreview = document.getElementById('nextFlightPreview');
+      const playAgainBtn = document.getElementById('playAgainBtn');
+
+      const RUN_DURATION = 90.0;
+      const BASE_SCROLL_SPEED = 185;
+      const MAX_HP = 100;
+      const START_HP = 65;
+      const PASSIVE_DRAIN_PER_SEC = 1.05;
+      const CANOPY_BAR_HEIGHT = 68;
+
+      const FLIGHT_TIERS = [
+        { title: 'Dusk Patrol',        desc: 'Standard dusk flight through the Catskills' },
+        { title: 'Deepening Twilight', desc: 'Faster wind, sharper predators, heavier stamina drain' },
+        { title: 'Nightfall Hunt',     desc: 'Crow packs, earlier red-tailed hawks, leaner prey' },
+        { title: "Hunter's Moon",      desc: 'Relentless ambushes & swift aerial predators' },
+        { title: 'Apex Midnight',      desc: 'Maximum speed, twilight shadows & fierce predators' }
+      ];
+
+      let flightLevel = 1;
+      let highestFlightCleared = 0;
+      let bestCatchesRecord = 0;
+
+      try {
+        const savedCleared = parseInt(localStorage.getItem('motherOwl_highestCleared') || '0', 10);
+        const savedCatches = parseInt(localStorage.getItem('motherOwl_bestCatches') || '0', 10);
+        if (!Number.isNaN(savedCleared) && savedCleared > 0) highestFlightCleared = savedCleared;
+        if (!Number.isNaN(savedCatches) && savedCatches > 0) bestCatchesRecord = savedCatches;
+      } catch (_) {}
+
+      function getFlightTierInfo(level = flightLevel) {
+        const idx = Math.min(FLIGHT_TIERS.length - 1, Math.max(0, level - 1));
+        return FLIGHT_TIERS[idx];
+      }
+
+      function getReplayScaling() {
+        const extra = Math.max(0, flightLevel - 1);
+        const capped = Math.min(extra, 6);
+        return {
+          level: flightLevel,
+          extra,
+          scrollMult: 1 + capped * 0.085,
+          drainMult: 1 + capped * 0.13,
+          enemySpeedMult: 1 + capped * 0.09,
+          enemyDamageMult: 1 + capped * 0.10,
+          spawnIntervalMult: Math.max(0.56, 1 - capped * 0.085),
+          preyIntervalMult: 1 + capped * 0.07,
+          hawkFirstSpawn: Math.max(5.5, 15.0 - capped * 2.2),
+          maxCrows: Math.min(3, 2 + Math.floor((extra + 1) / 2)),
+          maxHawks: Math.min(3, 2 + Math.floor(extra / 2)),
+          twilightFloor: Math.min(0.22, extra * 0.045)
+        };
+      }
+
+      function syncFlightUI() {
+        const tier = getFlightTierInfo(flightLevel);
+        if (flightBadge) {
+          flightBadge.textContent = `Flight ${flightLevel}`;
+          flightBadge.classList.toggle('hard-flight', flightLevel >= 2);
+        }
+        if (bestRecordPill) {
+          if (highestFlightCleared > 0 || bestCatchesRecord > 0) {
+            bestRecordPill.style.display = 'inline-flex';
+            bestRecordPill.textContent = `Best: Flight ${Math.max(1, highestFlightCleared)} Cleared • ${bestCatchesRecord} Catches`;
+          } else {
+            bestRecordPill.style.display = 'none';
+          }
+        }
+        if (menuCrest) {
+          menuCrest.textContent = flightLevel > 1
+            ? `Flight ${flightLevel} • ${tier.title}`
+            : 'Catskills Woodland';
+        }
+      }
+
+      let W = 1280;
+      let H = 720;
+      let groundLineY = H * 0.855;
+      let bgScrollX = 0;
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const vw = Math.max(1, window.innerWidth || 1280);
+        const vh = Math.max(1, window.innerHeight || 720);
+        H = 720;
+        W = Math.max(420, Math.round(H * (vw / vh)));
+        canvas.width = Math.round(W * dpr);
+        canvas.height = Math.round(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const isSquareOrTall = (vw / vh) < 1.25;
+        groundLineY = isSquareOrTall ? H * 0.835 : H * 0.855;
+        try {
+          if (typeof owl !== 'undefined' && owl && typeof nestSequence !== 'undefined' && nestSequence && (!nestSequence.active || nestSequence.phase === 'approach')) {
+            owl.x = getFlightOwlX();
+          }
+        } catch (_) {}
+      }
+      window.addEventListener('resize', resize);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', resize);
+      }
+      resize();
+
+      function loadImageMultiPath(filenames) {
+        return new Promise((resolve) => {
+          const candidates = [];
+          for (const name of filenames) {
+            candidates.push(`Assets/${name}`);
+            candidates.push(name);
+          }
+          let idx = 0;
+          const img = new Image();
+          const tryNext = () => {
+            if (idx >= candidates.length) {
+              resolve(null);
+              return;
+            }
+            img.src = candidates[idx++];
+          };
+          img.onload = () => resolve(img);
+          img.onerror = tryNext;
+          tryNext();
+        });
+      }
+
+      function removeOuterBackground(img, forceMode = null) {
+        const w = img.naturalWidth;
+        const h = img.naturalHeight;
+        const off = document.createElement('canvas');
+        off.width = w;
+        off.height = h;
+        const octx = off.getContext('2d');
+        octx.drawImage(img, 0, 0);
+
+        const imgData = octx.getImageData(0, 0, w, h);
+        const d = imgData.data;
+        const total = w * h;
+
+        let borderLumSum = 0;
+        let borderSamples = 0;
+        for (let x = 0; x < w; x += Math.max(1, Math.floor(w / 40))) {
+          for (const y of [0, 1, h - 2, h - 1]) {
+            const idx = (y * w + x) * 4;
+            borderLumSum += 0.299 * d[idx] + 0.587 * d[idx + 1] + 0.114 * d[idx + 2];
+            borderSamples++;
+          }
+        }
+        for (let y = 0; y < h; y += Math.max(1, Math.floor(h / 40))) {
+          for (const x of [0, 1, w - 2, w - 1]) {
+            const idx = (y * w + x) * 4;
+            borderLumSum += 0.299 * d[idx] + 0.587 * d[idx + 1] + 0.114 * d[idx + 2];
+            borderSamples++;
+          }
+        }
+
+        const avgBorderLum = borderSamples > 0 ? borderLumSum / borderSamples : 255;
+        const mode = forceMode || (avgBorderLum < 95 ? 'black' : 'white');
+
+        const isOuterBg = (p) => {
+          const idx = p * 4;
+          const r = d[idx];
+          const g = d[idx + 1];
+          const b = d[idx + 2];
+          const maxC = Math.max(r, g, b);
+          const minC = Math.min(r, g, b);
+          const sat = maxC - minC;
+
+          if (mode === 'black') {
+            return maxC <= 26 && sat <= 18;
+          } else {
+            return minC >= 220 && sat <= 28;
+          }
+        };
+
+        const visited = new Uint8Array(total);
+        const queue = new Int32Array(total);
+        let head = 0;
+        let tail = 0;
+
+        const enqueueIfBg = (p) => {
+          if (!visited[p] && isOuterBg(p)) {
+            visited[p] = 1;
+            queue[tail++] = p;
+          }
+        };
+
+        for (let x = 0; x < w; x++) {
+          enqueueIfBg(x);
+          enqueueIfBg((h - 1) * w + x);
+        }
+        for (let y = 1; y < h - 1; y++) {
+          enqueueIfBg(y * w);
+          enqueueIfBg(y * w + (w - 1));
+        }
+
+        while (head < tail) {
+          const p = queue[head++];
+          const x = p % w;
+          const y = (p - x) / w;
+          if (x > 0) enqueueIfBg(p - 1);
+          if (x < w - 1) enqueueIfBg(p + 1);
+          if (y > 0) enqueueIfBg(p - w);
+          if (y < h - 1) enqueueIfBg(p + w);
+        }
+
+        for (let p = 0; p < total; p++) {
+          if (visited[p]) {
+            d[p * 4 + 3] = 0;
+          }
+        }
+
+        for (let y = 1; y < h - 1; y++) {
+          for (let x = 1; x < w - 1; x++) {
+            const p = y * w + x;
+            if (visited[p]) continue;
+            const idx = p * 4;
+            const r = d[idx], g = d[idx + 1], b = d[idx + 2];
+            const minC = Math.min(r, g, b);
+            const maxC = Math.max(r, g, b);
+            const nearBg =
+              visited[p - 1] || visited[p + 1] || visited[p - w] || visited[p + w] ||
+              visited[p - w - 1] || visited[p - w + 1] || visited[p + w - 1] || visited[p + w + 1];
+            if (!nearBg) continue;
+
+            if (mode === 'white' && minC >= 185 && (maxC - minC) <= 36) {
+              const t = Math.max(0, Math.min(1, (238 - minC) / 53));
+              d[idx + 3] = Math.round(d[idx + 3] * t);
+            } else if (mode === 'black' && maxC <= 46 && (maxC - minC) <= 22) {
+              const t = Math.max(0, Math.min(1, (maxC - 16) / 30));
+              d[idx + 3] = Math.round(d[idx + 3] * t);
+            }
+          }
+        }
+
+        octx.putImageData(imgData, 0, 0);
+        return off;
+      }
+
+      function buildSeamlessPanorama(img) {
+        const w = img.naturalWidth;
+        const h = img.naturalHeight;
+        if (!w || !h) return img;
+
+        const src = document.createElement('canvas');
+        src.width = w;
+        src.height = h;
+        src.getContext('2d').drawImage(img, 0, 0);
+
+        const overlap = Math.min(140, Math.max(32, Math.floor(w * 0.045)));
+        const tileW = Math.max(128, w - overlap);
+        const tile = document.createElement('canvas');
+        tile.width = tileW;
+        tile.height = h;
+        const tctx = tile.getContext('2d');
+
+        tctx.drawImage(src, overlap, 0, tileW, h, 0, 0, tileW, h);
+
+        const blendStartX = tileW - overlap;
+        for (let i = 0; i < overlap; i++) {
+          const alpha = (i + 1) / (overlap + 1);
+          tctx.save();
+          tctx.globalAlpha = alpha;
+          tctx.drawImage(src, i, 0, 1, h, blendStartX + i, 0, 1, h);
+          tctx.restore();
+        }
+        return tile;
+      }
+
+      function trimCanvas(srcCanvas, sx, sy, sw, sh, pad = 5) {
+        const temp = document.createElement('canvas');
+        temp.width = Math.max(1, sw);
+        temp.height = Math.max(1, sh);
+        const tctx = temp.getContext('2d');
+        tctx.drawImage(srcCanvas, sx, sy, sw, sh, 0, 0, temp.width, temp.height);
+        const data = tctx.getImageData(0, 0, temp.width, temp.height).data;
+
+        let minX = temp.width, minY = temp.height, maxX = -1, maxY = -1;
+        for (let y = 0; y < temp.height; y++) {
+          for (let x = 0; x < temp.width; x++) {
+            if (data[(y * temp.width + x) * 4 + 3] > 22) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+        if (maxX < minX || maxY < minY) return temp;
+
+        minX = Math.max(0, minX - pad);
+        minY = Math.max(0, minY - pad);
+        maxX = Math.min(temp.width - 1, maxX + pad);
+        maxY = Math.min(temp.height - 1, maxY + pad);
+
+        const cw = maxX - minX + 1;
+        const ch = maxY - minY + 1;
+        const out = document.createElement('canvas');
+        out.width = cw;
+        out.height = ch;
+        out.getContext('2d').drawImage(temp, minX, minY, cw, ch, 0, 0, cw, ch);
+        return out;
+      }
+
+      function keepLargestComponent(frameCanvas) {
+        const w = frameCanvas.width;
+        const h = frameCanvas.height;
+        if (w <= 2 || h <= 2) return frameCanvas;
+        const fctx = frameCanvas.getContext('2d');
+        const imgData = fctx.getImageData(0, 0, w, h);
+        const d = imgData.data;
+        const total = w * h;
+        const visited = new Uint8Array(total);
+        const queue = new Int32Array(total);
+
+        let bestPixels = null;
+        let bestCount = 0;
+
+        for (let p = 0; p < total; p++) {
+          if (visited[p] || d[p * 4 + 3] <= 24) continue;
+          visited[p] = 1;
+          let head = 0;
+          let tail = 0;
+          queue[tail++] = p;
+
+          while (head < tail) {
+            const curr = queue[head++];
+            const x = curr % w;
+            const y = (curr - x) / w;
+            for (let dy = -3; dy <= 3; dy++) {
+              const ny = y + dy;
+              if (ny < 0 || ny >= h) continue;
+              for (let dx = -3; dx <= 3; dx++) {
+                const nx = x + dx;
+                if (nx < 0 || nx >= w) continue;
+                const np = ny * w + nx;
+                if (!visited[np] && d[np * 4 + 3] > 24) {
+                  visited[np] = 1;
+                  queue[tail++] = np;
+                }
+              }
+            }
+          }
+
+          if (tail > bestCount) {
+            bestCount = tail;
+            bestPixels = queue.slice(0, tail);
+          }
+        }
+
+        if (!bestPixels || bestCount === 0) return frameCanvas;
+
+        const keep = new Uint8Array(total);
+        for (let i = 0; i < bestPixels.length; i++) {
+          keep[bestPixels[i]] = 1;
+        }
+        for (let p = 0; p < total; p++) {
+          if (!keep[p]) {
+            d[p * 4 + 3] = 0;
+          }
+        }
+        fctx.putImageData(imgData, 0, 0);
+        return trimCanvas(frameCanvas, 0, 0, w, h, 5);
+      }
+
+      function extractIsolatedSpriteFrames(cleanCanvas, rows, cols, insetPx = 12) {
+        const cellW = Math.floor(cleanCanvas.width / cols);
+        const cellH = Math.floor(cleanCanvas.height / rows);
+        const pad = Math.max(0, Math.min(insetPx, Math.floor(Math.min(cellW, cellH) * 0.10)));
+        const frames = [];
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const sx = c * cellW + pad;
+            const sy = r * cellH + pad;
+            const sw = Math.max(1, cellW - pad * 2);
+            const sh = Math.max(1, cellH - pad * 2);
+            const trimmed = trimCanvas(cleanCanvas, sx, sy, sw, sh, 4);
+            frames.push(keepLargestComponent(trimmed));
+          }
+        }
+        return frames;
+      }
+
+      function normalizeOwlFrames(cleanCanvas, rows, cols, insetPx = 10) {
+        const rawFrames = extractIsolatedSpriteFrames(cleanCanvas, rows, cols, insetPx);
+        let maxW = 1;
+        let maxH = 1;
+        for (const f of rawFrames) {
+          if (f.width > maxW) maxW = f.width;
+          if (f.height > maxH) maxH = f.height;
+        }
+        return rawFrames.map((f) => {
+          const out = document.createElement('canvas');
+          out.width = maxW;
+          out.height = maxH;
+          const octx = out.getContext('2d');
+          const dx = Math.round((maxW - f.width) * 0.5);
+          const dy = Math.round((maxH - f.height) * 0.5);
+          octx.drawImage(f, dx, dy);
+          return out;
+        });
+      }
+
+      function normalizeCenteredRowFrames(frames) {
+        if (!frames || frames.length === 0) return [];
+        let maxW = 1;
+        let maxH = 1;
+        for (const f of frames) {
+          if (f.width > maxW) maxW = f.width;
+          if (f.height > maxH) maxH = f.height;
+        }
+        const padX = 12;
+        const padY = 12;
+        return frames.map((f) => {
+          const out = document.createElement('canvas');
+          out.width = maxW + padX * 2;
+          out.height = maxH + padY * 2;
+          const octx = out.getContext('2d');
+          const dx = Math.round((out.width - f.width) * 0.5);
+          const dy = Math.round((out.height - f.height) * 0.5);
+          octx.drawImage(f, dx, dy);
+          return out;
+        });
+      }
+
+      function normalizePredatorRowFrames(frames) {
+        if (!frames || frames.length === 0) return [];
+        let maxW = 1;
+        let maxH = 1;
+        for (const f of frames) {
+          if (f.width > maxW) maxW = f.width;
+          if (f.height > maxH) maxH = f.height;
+        }
+        return frames.map((f) => {
+          const out = document.createElement('canvas');
+          out.width = maxW;
+          out.height = maxH;
+          const octx = out.getContext('2d');
+          const dx = Math.round((maxW - f.width) * 0.5);
+          const dy = maxH - f.height;
+          octx.drawImage(f, dx, dy);
+          out._hasVisible = true;
+          return out;
+        });
+      }
+
+      function extractRawNestCells(img, rows, cols) {
+        const clean = removeOuterBackground(img);
+        const cellW = Math.floor(clean.width / cols);
+        const cellH = Math.floor(clean.height / rows);
+        const cctx = clean.getContext('2d');
+        const cells = [];
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const sx = c * cellW;
+            const sy = r * cellH;
+            const data = cctx.getImageData(sx, sy, cellW, cellH).data;
+            let minX = cellW, minY = cellH, maxX = -1, maxY = -1;
+
+            for (let y = 0; y < cellH; y++) {
+              for (let x = 0; x < cellW; x++) {
+                if (data[(y * cellW + x) * 4 + 3] > 20) {
+                  if (x < minX) minX = x;
+                  if (x > maxX) maxX = x;
+                  if (y < minY) minY = y;
+                  if (y > maxY) maxY = y;
+                }
+              }
+            }
+
+            if (maxX < minX || maxY < minY) continue;
+
+            const sampleStartY = Math.min(maxY, minY + 4);
+            const sampleEndY = Math.max(sampleStartY + 1, Math.min(maxY, minY + Math.max(10, Math.floor((maxY - minY) * 0.10))));
+            let trunkMinX = cellW, trunkMaxX = -1;
+            for (let y = sampleStartY; y <= sampleEndY; y++) {
+              for (let x = minX; x <= maxX; x++) {
+                if (data[(y * cellW + x) * 4 + 3] > 28) {
+                  if (x < trunkMinX) trunkMinX = x;
+                  if (x > trunkMaxX) trunkMaxX = x;
+                }
+              }
+            }
+            const trunkCenterX = trunkMaxX >= trunkMinX
+              ? (trunkMinX + trunkMaxX) * 0.5
+              : (minX + maxX) * 0.5;
+
+            let widestRowW = 0;
+            let rootFlareY = maxY;
+            const rootSearchStart = Math.max(minY, maxY - Math.floor((maxY - minY) * 0.24));
+            for (let y = rootSearchStart; y <= maxY; y++) {
+              let rMin = cellW, rMax = -1;
+              for (let x = minX; x <= maxX; x++) {
+                if (data[(y * cellW + x) * 4 + 3] > 28) {
+                  if (x < rMin) rMin = x;
+                  if (x > rMax) rMax = x;
+                }
+              }
+              if (rMax >= rMin) {
+                const rowW = rMax - rMin;
+                if (rowW >= widestRowW) {
+                  widestRowW = rowW;
+                  rootFlareY = y;
+                }
+              }
+            }
+
+            cells.push({
+              clean,
+              sx,
+              sy,
+              minX,
+              minY,
+              maxX,
+              maxY,
+              trunkCenterX,
+              rootFlareY,
+              leftSpan: trunkCenterX - minX,
+              rightSpan: maxX - trunkCenterX,
+              aboveRootSpan: rootFlareY - minY,
+              belowRootSpan: maxY - rootFlareY
+            });
+          }
+        }
+        return cells;
+      }
+
+      function buildLockedNestFrames(img1, img2) {
+        const cells = [
+          ...(img1 ? extractRawNestCells(img1, 2, 4) : []),
+          ...(img2 ? extractRawNestCells(img2, 2, 4) : [])
+        ];
+        if (cells.length === 0) return [];
+
+        const maxLeft = Math.ceil(Math.max(...cells.map((m) => m.leftSpan)));
+        const maxRight = Math.ceil(Math.max(...cells.map((m) => m.rightSpan)));
+        const maxAboveRoot = Math.ceil(Math.max(...cells.map((m) => m.aboveRootSpan)));
+        const maxBelowRoot = Math.ceil(Math.max(...cells.map((m) => m.belowRootSpan)));
+
+        const outW = maxLeft + maxRight + 2;
+        const outH = maxAboveRoot + maxBelowRoot + 2;
+        const sharedAnchorXRatio = maxLeft / outW;
+        const sharedRootYRatio = maxAboveRoot / outH;
+
+        return cells.map((m) => {
+          const out = document.createElement('canvas');
+          out.width = outW;
+          out.height = outH;
+          const octx = out.getContext('2d');
+          const tw = m.maxX - m.minX + 1;
+          const th = m.maxY - m.minY + 1;
+          const dx = Math.round(maxLeft - m.leftSpan);
+          const dy = Math.round(maxAboveRoot - m.aboveRootSpan);
+          octx.drawImage(m.clean, m.sx + m.minX, m.sy + m.minY, tw, th, dx, dy, tw, th);
+          out._trunkAnchorRatio = sharedAnchorXRatio;
+          out._rootAnchorRatio = sharedRootYRatio;
+          return out;
+        });
+      }
+
+      function sliceByRowIslands(cleanCanvas, rows, expectedCols) {
+        const ctxClean = cleanCanvas.getContext('2d');
+        const fullW = cleanCanvas.width;
+        const fullH = cleanCanvas.height;
+        const fullData = ctxClean.getImageData(0, 0, fullW, fullH).data;
+
+        const rowHasPixel = new Uint8Array(fullH);
+        for (let y = 0; y < fullH; y++) {
+          for (let x = 0; x < fullW; x++) {
+            if (fullData[(y * fullW + x) * 4 + 3] > 24) {
+              rowHasPixel[y] = 1;
+              break;
+            }
+          }
+        }
+
+        const rowBands = [];
+        let inBand = false;
+        let bandStart = 0;
+        let rowGap = 0;
+        for (let y = 0; y < fullH; y++) {
+          if (rowHasPixel[y]) {
+            if (!inBand) {
+              inBand = true;
+              bandStart = y;
+            }
+            rowGap = 0;
+          } else if (inBand) {
+            rowGap++;
+            if (rowGap > 6) {
+              rowBands.push([bandStart, y - rowGap]);
+              inBand = false;
+            }
+          }
+        }
+        if (inBand) rowBands.push([bandStart, fullH - 1]);
+
+        const bandsToUse = rowBands.length === rows
+          ? rowBands
+          : Array.from({ length: rows }, (_, r) => {
+              const segH = Math.floor(fullH / rows);
+              return [r * segH, (r + 1) * segH - 1];
+            });
+
+        const result = [];
+        for (let r = 0; r < rows; r++) {
+          const [bStart, bEnd] = bandsToUse[r];
+          const prevEnd = r > 0 ? bandsToUse[r - 1][1] : 0;
+          const nextStart = r < bandsToUse.length - 1 ? bandsToUse[r + 1][0] : fullH - 1;
+          const sy = r === 0 ? 0 : Math.max(0, Math.floor((prevEnd + bStart) * 0.5));
+          const endY = r === bandsToUse.length - 1 ? fullH - 1 : Math.min(fullH - 1, Math.floor((bEnd + nextStart) * 0.5));
+          const sh = Math.max(1, endY - sy + 1);
+
+          const imgData = ctxClean.getImageData(0, sy, fullW, sh).data;
+          const colHasPixel = new Uint8Array(fullW);
+
+          for (let x = 0; x < fullW; x++) {
+            for (let y = 0; y < sh; y++) {
+              if (imgData[(y * fullW + x) * 4 + 3] > 24) {
+                colHasPixel[x] = 1;
+                break;
+              }
+            }
+          }
+
+          const islands = [];
+          let inIsland = false;
+          let startX = 0;
+          let gapCount = 0;
+          for (let x = 0; x < fullW; x++) {
+            if (colHasPixel[x]) {
+              if (!inIsland) {
+                inIsland = true;
+                startX = x;
+              }
+              gapCount = 0;
+            } else if (inIsland) {
+              gapCount++;
+              if (gapCount > 6) {
+                islands.push([startX, x - gapCount]);
+                inIsland = false;
+              }
+            }
+          }
+          if (inIsland) islands.push([startX, fullW - 1]);
+
+          if (islands.length === expectedCols) {
+            result.push(
+              islands.map(([x0, x1], cIdx) => {
+                const leftBound = cIdx === 0 ? 0 : Math.max(0, Math.floor((islands[cIdx - 1][1] + x0) * 0.5));
+                const rightBound = cIdx === islands.length - 1 ? fullW - 1 : Math.min(fullW - 1, Math.floor((x1 + islands[cIdx + 1][0]) * 0.5));
+                const cell = trimCanvas(cleanCanvas, leftBound, sy, rightBound - leftBound + 1, sh, 5);
+                return keepLargestComponent(cell);
+              })
+            );
+          } else {
+            const cellW = Math.floor(fullW / expectedCols);
+            const fallback = [];
+            for (let c = 0; c < expectedCols; c++) {
+              const cell = trimCanvas(cleanCanvas, c * cellW, sy, cellW, sh, 5);
+              fallback.push(keepLargestComponent(cell));
+            }
+            result.push(fallback);
+          }
+        }
+        return result;
+      }
+
+      const assets = {
+        bg: null,
+        bgTile: null,
+        owlFrames: [],
+        crowFrames: [],
+        crowAttackFrames: [],
+        hawkFrames: [],
+        hawkAttackDownFrames: [],
+        hawkAttackUpFrames: [],
+        preyRows: [],
+        skyPreyRows: [],
+        predatorRows: [],
+        nestFrames: []
+      };
+
+      const bgMusic = new Audio();
+      bgMusic.loop = true;
+      bgMusic.volume = 0.36;
+      bgMusic.preload = 'auto';
+      bgMusic.src = 'Assets/music.mp3';
+      bgMusic.onerror = () => {
+        if (!bgMusic.dataset.triedRoot) {
+          bgMusic.dataset.triedRoot = '1';
+          bgMusic.src = 'music.mp3';
+        }
+      };
+
+      let musicEnabled = true;
+      let audioCtx = null;
+
+      function ensureAudioCtx() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      }
+
+      function syncMusicPlayback() {
+        if (!musicEnabled || document.hidden || gameState !== 'playing') {
+          bgMusic.pause();
+        } else {
+          bgMusic.play().catch(() => {});
+        }
+      }
+
+      document.addEventListener('visibilitychange', syncMusicPlayback);
+      window.addEventListener('blur', () => bgMusic.pause());
+      window.addEventListener('focus', syncMusicPlayback);
+
+      function toggleMusicState() {
+        musicEnabled = !musicEnabled;
+        iconVolumeOn.style.display = musicEnabled ? 'block' : 'none';
+        iconVolumeMuted.style.display = musicEnabled ? 'none' : 'block';
+        musicBtn.classList.toggle('is-muted', !musicEnabled);
+        musicBtn.setAttribute('aria-label', musicEnabled ? 'Mute music' : 'Unmute music');
+        syncMusicPlayback();
+      }
+
+      musicBtn.addEventListener('click', toggleMusicState);
+
+      function playSquishCatchSound(isInsect = false) {
+        ensureAudioCtx();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+
+        const bufferSize = Math.floor(audioCtx.sampleRate * (isInsect ? 0.10 : 0.16));
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+        }
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(isInsect ? 920 : 620, now);
+        filter.frequency.exponentialRampToValueAtTime(isInsect ? 340 : 190, now + (isInsect ? 0.09 : 0.15));
+        filter.Q.value = 3.2;
+
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(isInsect ? 0.22 : 0.32, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + (isInsect ? 0.10 : 0.16));
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+        noise.start(now);
+
+        const osc = audioCtx.createOscillator();
+        const oscGain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(isInsect ? 290 : 175, now);
+        osc.frequency.exponentialRampToValueAtTime(isInsect ? 120 : 58, now + (isInsect ? 0.09 : 0.14));
+        oscGain.gain.setValueAtTime(isInsect ? 0.16 : 0.24, now);
+        oscGain.gain.exponentialRampToValueAtTime(0.001, now + (isInsect ? 0.10 : 0.15));
+        osc.connect(oscGain);
+        oscGain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + (isInsect ? 0.10 : 0.15));
+      }
+
+      function playPredatorHitSound() {
+        ensureAudioCtx();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(145, now);
+        osc.frequency.exponentialRampToValueAtTime(48, now + 0.24);
+        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      }
+
+      function playReunionChime() {
+        ensureAudioCtx();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const notes = [392.0, 493.88, 587.33, 783.99];
+        notes.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          const t0 = now + idx * 0.11;
+          osc.frequency.setValueAtTime(freq, t0);
+          gain.gain.setValueAtTime(0.001, t0);
+          gain.gain.linearRampToValueAtTime(0.16, t0 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.55);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(t0);
+          osc.stop(t0 + 0.56);
+        });
+      }
+
+      let gameState = 'menu';
+      let elapsedTime = 0;
+      let hp = START_HP;
+      let catchesCount = 0;
+      let screenFlashAlpha = 0;
+      let screenFlashColor = '220, 38, 38';
+
+      const owl = {
+        x: 0,
+        y: 0,
+        vy: 0,
+        targetDy: 0,
+        frameIdx: 0,
+        frameTimer: 0,
+        invulnTimer: 0,
+        tilt: 0
+      };
+
+      const PREY_TYPES = [
+        { name: 'Snake',    row: 0, speed: 52,  animRate: 0.16,  heal: 20, heightScale: 0.068, minH: 46 },
+        { name: 'Chipmunk', row: 1, speed: 185, animRate: 0.07,  heal: 16, heightScale: 0.062, minH: 42 },
+        { name: 'Mouse',    row: 2, speed: 125, animRate: 0.085, heal: 14, heightScale: 0.052, minH: 36 },
+        { name: 'Squirrel', row: 3, speed: 245, animRate: 0.065, heal: 25, heightScale: 0.084, minH: 56 }
+      ];
+
+      // Sky prey matched to the 4-row x 5-frame sprite sheet:
+      // Row 0: Chickadee | Row 1: Warbler | Row 2: Moth | Row 3: Dragonfly
+      const SKY_PREY_TYPES = [
+        {
+          name: 'Chickadee',
+          row: 0,
+          speed: 195,
+          animRate: 0.072,
+          heal: 14,
+          heightScale: 0.072,
+          minH: 48,
+          bobAmp: 14,
+          bobFreq: 3.1,
+          isInsect: false,
+          burstColor: '#dc2626',
+          calloutColor: '#fef08a'
+        },
+        {
+          name: 'Warbler',
+          row: 1,
+          speed: 225,
+          animRate: 0.068,
+          heal: 15,
+          heightScale: 0.070,
+          minH: 46,
+          bobAmp: 18,
+          bobFreq: 3.6,
+          isInsect: false,
+          burstColor: '#dc2626',
+          calloutColor: '#fef08a'
+        },
+        {
+          name: 'Moth',
+          row: 2,
+          speed: 105,
+          animRate: 0.095,
+          heal: 9,
+          heightScale: 0.064,
+          minH: 42,
+          bobAmp: 24,
+          bobFreq: 2.3,
+          isInsect: true,
+          burstColor: '#d97706',
+          calloutColor: '#fde68a'
+        },
+        {
+          name: 'Dragonfly',
+          row: 3,
+          speed: 165,
+          animRate: 0.055,
+          heal: 6,
+          heightScale: 0.056,
+          minH: 38,
+          bobAmp: 10,
+          bobFreq: 4.8,
+          isInsect: true,
+          burstColor: '#0d9488',
+          calloutColor: '#a7f3d0'
+        }
+      ];
+
+      const PREDATOR_TYPES = [
+        {
+          name: 'Fisher',
+          row: 0,
+          speed: 335,
+          animRate: 0.068,
+          damage: 28,
+          lethal: false,
+          heightScale: 0.186,
+          minH: 122,
+          reachHeight: 225,
+          leadTriggerX: 270,
+          lungeLift: 96
+        },
+        {
+          name: 'Bobcat',
+          row: 1,
+          speed: 435,
+          animRate: 0.055,
+          damage: 100,
+          lethal: true,
+          heightScale: 0.248,
+          minH: 164,
+          reachHeight: 345,
+          leadTriggerX: 335,
+          lungeLift: 192
+        },
+        {
+          name: 'Red Fox',
+          row: 2,
+          speed: 485,
+          animRate: 0.048,
+          damage: 34,
+          lethal: false,
+          heightScale: 0.218,
+          minH: 144,
+          reachHeight: 265,
+          leadTriggerX: 315,
+          lungeLift: 132
+        }
+      ];
+
+      let activePrey = null;
+      let preySpawnTimer = 2.0;
+      let activeSkyPrey = [];
+      let skyPreySpawnTimer = 2.6;
+      let activePredator = null;
+      let predatorSpawnTimer = 4.6;
+      let activeCrows = [];
+      let crowSpawnTimer = 5.2;
+      let activeHawks = [];
+      let hawkSpawnTimer = 15.0;
+      let deathReason = '';
+      let staggerTimer = 0;
+      const particles = [];
+      const floatingCallouts = [];
+
+      const nestSequence = {
+        active: false,
+        x: 0,
+        lockedX: 0,
+        frameIdx: 0,
+        animTimer: 0,
+        phase: 'approach',
+        glideStartX: 0,
+        glideStartY: 0,
+        glideT: 0,
+        chimePlayed: false
+      };
+
+      const keys = {};
+      window.addEventListener('keydown', (e) => {
+        keys[e.code] = true;
+        if ((e.code === 'Enter' || e.code === 'Space') && gameState !== 'playing') {
+          if (gameState === 'reunion' && nestSequence.phase === 'complete') {
+            startNextFlight();
+          } else {
+            startNewRun();
+          }
+        }
+      });
+      window.addEventListener('keyup', (e) => {
+        keys[e.code] = false;
+      });
+
+      let touchActive = false;
+      let touchDy = 0;
+
+      function clientYToWorldY(clientY) {
+        const rect = canvas.getBoundingClientRect();
+        const vh = Math.max(1, rect.height || window.innerHeight || 720);
+        const rel = Math.max(0, Math.min(1, (clientY - rect.top) / vh));
+        return rel * H;
+      }
+
+      function clampOwlY(val) {
+        const minY = Math.max(CANOPY_BAR_HEIGHT + 34, H * 0.15);
+        const maxY = groundLineY - 28;
+        return Math.max(minY, Math.min(maxY, val));
+      }
+
+      let touchTargetY = null;
+
+      canvas.addEventListener('touchstart', (e) => {
+        if (gameState !== 'playing') return;
+        touchActive = true;
+        touchTargetY = clampOwlY(clientYToWorldY(e.touches[0].clientY));
+      }, { passive: true });
+
+      canvas.addEventListener('touchmove', (e) => {
+        if (!touchActive || gameState !== 'playing') return;
+        touchTargetY = clampOwlY(clientYToWorldY(e.touches[0].clientY));
+      }, { passive: true });
+
+      canvas.addEventListener('touchend', () => {
+        touchActive = false;
+        touchTargetY = null;
+        touchDy = 0;
+      }, { passive: true });
+
+      let prevPadStart = false;
+      function readInputDy() {
+        let dy = 0;
+        if (keys['KeyW'] || keys['ArrowUp']) dy -= 1;
+        if (keys['KeyS'] || keys['ArrowDown']) dy += 1;
+        if (touchActive) dy += touchDy;
+
+        const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+        for (const pad of pads) {
+          if (!pad) continue;
+          const axisY = pad.axes[1] || 0;
+          if (Math.abs(axisY) > 0.14) dy += axisY;
+          if (pad.buttons[12] && pad.buttons[12].pressed) dy -= 1;
+          if (pad.buttons[13] && pad.buttons[13].pressed) dy += 1;
+
+          const startPressed = Boolean(
+            (pad.buttons[0] && pad.buttons[0].pressed) ||
+            (pad.buttons[9] && pad.buttons[9].pressed)
+          );
+          if (startPressed && !prevPadStart && gameState !== 'playing') {
+            if (gameState === 'reunion' && nestSequence.phase === 'complete') {
+              startNextFlight();
+            } else {
+              startNewRun();
+            }
+          }
+          prevPadStart = startPressed;
+        }
+
+        return Math.max(-1, Math.min(1, dy));
+      }
+
+      function spawnBurst(x, y, colorHex, count = 16) {
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+          const spd = 70 + Math.random() * 190;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd - 40,
+            r: 2.5 + Math.random() * 3.5,
+            alpha: 1,
+            color: colorHex
+          });
+        }
+      }
+
+      function updateParticles(dt) {
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 320 * dt;
+          p.alpha -= dt * 1.9;
+          if (p.alpha <= 0) particles.splice(i, 1);
+        }
+      }
+
+      function drawParticles() {
+        for (const p of particles) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.alpha);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      let healFlashTimeout = null;
+      function updateHUD(healed = false) {
+        const clamped = Math.max(0, Math.min(MAX_HP, hp));
+        const pct = (clamped / MAX_HP) * 100;
+        hpFill.style.width = `${pct.toFixed(1)}%`;
+        hpText.innerHTML = `${Math.round(clamped)} <span>/ ${MAX_HP}</span>`;
+
+        if (clamped <= 28) {
+          hpCard.classList.add('low-hp');
+          hpFill.style.background = 'linear-gradient(90deg, #7f1d1d 0%, #a4302b 55%, #c95d4e 100%)';
+          hpFill.style.boxShadow = '0 0 10px rgba(164, 48, 43, 0.45)';
+        } else if (clamped <= 55) {
+          hpCard.classList.remove('low-hp');
+          hpFill.style.background = 'linear-gradient(90deg, #9c5218 0%, #bc6c25 55%, #dda15e 100%)';
+          hpFill.style.boxShadow = '0 0 9px rgba(188, 108, 37, 0.4)';
+        } else {
+          hpCard.classList.remove('low-hp');
+          hpFill.style.background = 'linear-gradient(90deg, #4f5d2f 0%, #606c38 55%, #8a9a5b 100%)';
+          hpFill.style.boxShadow = '0 0 9px rgba(96, 108, 56, 0.42)';
+        }
+
+        if (healed) {
+          hpCard.classList.add('heal-flash');
+          clearTimeout(healFlashTimeout);
+          healFlashTimeout = setTimeout(() => hpCard.classList.remove('heal-flash'), 340);
+        }
+      }
+
+      function getFlightOwlX() {
+        try {
+          const aspect = W / Math.max(1, H);
+          if (aspect < 0.72) {
+            const owlH = typeof getFlyingOwlHeight === 'function' ? getFlyingOwlHeight() : Math.max(146, Math.min(176, H * 0.215));
+            const sampleFrame = assets && assets.owlFrames && assets.owlFrames[0];
+            const owlAspect = (sampleFrame && sampleFrame.width && sampleFrame.height) ? (sampleFrame.width / sampleFrame.height) : 1.18;
+            const owlW = owlH * owlAspect;
+            return Math.max(owlW * 0.44, W * 0.145);
+          }
+        } catch (_) {}
+        return Math.min(W * 0.24, 290);
+      }
+
+      function getTargetNestX() {
+        return Math.min(W * 0.68, W - 205);
+      }
+
+      let lastStartTriggerTs = 0;
+      function triggerStartRun() {
+        const now = performance.now ? performance.now() : Date.now();
+        if (now - lastStartTriggerTs < 150) return;
+        lastStartTriggerTs = now;
+        startNewRun();
+      }
+
+      function startNextFlight() {
+        const now = performance.now ? performance.now() : Date.now();
+        if (now - lastStartTriggerTs < 150) return;
+        lastStartTriggerTs = now;
+        flightLevel++;
+        startNewRun();
+      }
+
+      function startNewRun() {
+        try { ensureAudioCtx(); } catch (_) {}
+        const rep = getReplayScaling();
+        const tier = getFlightTierInfo(flightLevel);
+
+        gameState = 'playing';
+        elapsedTime = 0;
+        hp = START_HP;
+        catchesCount = 0;
+        screenFlashAlpha = 0;
+
+        owl.x = getFlightOwlX();
+        owl.y = H * 0.36;
+        owl.vy = 0;
+        owl.targetDy = 0;
+        owl.frameIdx = 0;
+        owl.frameTimer = 0;
+        owl.invulnTimer = 0;
+        owl.tilt = 0;
+
+        activePrey = null;
+        preySpawnTimer = 2.0 * rep.preyIntervalMult;
+        activeSkyPrey = [];
+        skyPreySpawnTimer = 2.6 * rep.preyIntervalMult;
+        activePredator = null;
+        predatorSpawnTimer = Math.max(2.2, 4.6 * rep.spawnIntervalMult);
+        activeCrows = [];
+        activeHawks = [];
+        crowSpawnTimer = Math.max(2.4, 5.2 * rep.spawnIntervalMult);
+        hawkSpawnTimer = rep.hawkFirstSpawn;
+        deathReason = '';
+        staggerTimer = 0;
+        particles.length = 0;
+        floatingCallouts.length = 0;
+
+        nestSequence.active = false;
+        nestSequence.x = 0;
+        nestSequence.lockedX = getTargetNestX();
+        nestSequence.frameIdx = 0;
+        nestSequence.animTimer = 0;
+        nestSequence.phase = 'approach';
+        nestSequence.glideT = 0;
+        nestSequence.chimePlayed = false;
+
+        syncFlightUI();
+        menuOverlay.classList.add('hidden');
+        reunionBanner.classList.add('hidden');
+        updateHUD(false);
+
+        if (flightLevel > 1) {
+          addCallout(W * 0.5, H * 0.25, `Flight ${flightLevel}: ${tier.title}`, '#fde68a');
+        }
+        try { syncMusicPlayback(); } catch (_) {}
+      }
+
+      startBtn.addEventListener('click', triggerStartRun);
+      startBtn.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        triggerStartRun();
+      }, { passive: false });
+
+      playAgainBtn.addEventListener('click', startNextFlight);
+      playAgainBtn.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        startNextFlight();
+      }, { passive: false });
+
+      function getDifficultyProgress() {
+        return Math.max(0, Math.min(1, elapsedTime / Math.max(1, RUN_DURATION - 6)));
+      }
+
+      function addCallout(x, y, text, color = '#fef3c7') {
+        floatingCallouts.push({
+          x,
+          y,
+          text,
+          color,
+          alpha: 1,
+          vy: -46
+        });
+      }
+
+      function spawnPrey() {
+        const diff = getDifficultyProgress();
+        const pool = diff < 0.35
+          ? [PREY_TYPES[2], PREY_TYPES[2], PREY_TYPES[1], PREY_TYPES[0], PREY_TYPES[3]]
+          : [PREY_TYPES[2], PREY_TYPES[1], PREY_TYPES[0], PREY_TYPES[3], PREY_TYPES[3]];
+        const spec = pool[Math.floor(Math.random() * pool.length)];
+        activePrey = {
+          spec,
+          x: W + 110,
+          frameIdx: 0,
+          animTimer: 0
+        };
+      }
+
+      function spawnSkyPrey() {
+        if (nestSequence.active || !assets.skyPreyRows || assets.skyPreyRows.length === 0) return;
+        const validSpecs = SKY_PREY_TYPES.filter((s) => {
+          const r = assets.skyPreyRows[s.row];
+          return r && r.length > 0;
+        });
+        if (validSpecs.length === 0) return;
+
+        const weighted = [];
+        for (const s of validSpecs) {
+          const weight = s.name === 'Dragonfly' ? 3 : (s.name === 'Moth' ? 3 : 2);
+          for (let i = 0; i < weight; i++) weighted.push(s);
+        }
+        const spec = weighted[Math.floor(Math.random() * weighted.length)];
+
+        const topBound = CANOPY_BAR_HEIGHT + 54;
+        const bottomBound = groundLineY - 130;
+        let baseY = topBound + Math.random() * Math.max(40, bottomBound - topBound);
+
+        for (let attempt = 0; attempt < 4; attempt++) {
+          const collidesHazard =
+            activeCrows.some((c) => c.x > W * 0.50 && Math.abs(c.y - baseY) < 85) ||
+            activeHawks.some((h) => h.x > W * 0.45 && Math.abs(h.y - baseY) < 100);
+          if (!collidesHazard) break;
+          baseY = topBound + Math.random() * Math.max(40, bottomBound - topBound);
+        }
+
+        const frameCount = assets.skyPreyRows[spec.row].length;
+        activeSkyPrey.push({
+          spec,
+          x: W + 90,
+          y: baseY,
+          baseY,
+          phase: Math.random() * Math.PI * 2,
+          frameIdx: Math.floor(Math.random() * frameCount),
+          animTimer: 0
+        });
+      }
+
+      function spawnPredator() {
+        if (activePredator || nestSequence.active) return;
+        const diff = getDifficultyProgress();
+        const rep = getReplayScaling();
+        if (activePrey && activePrey.x > W - 80) {
+          predatorSpawnTimer = 1.1;
+          return;
+        }
+        const validSpecs = PREDATOR_TYPES.filter((s) => {
+          const r = assets.predatorRows[s.row];
+          return r && r.length > 0 && r[0] && r[0]._hasVisible;
+        });
+        if (validSpecs.length === 0) return;
+
+        let weighted = [];
+        for (const s of validSpecs) {
+          if (s.name === 'Bobcat') {
+            const count = (diff < 0.22 && rep.extra === 0) ? 1 : (diff < 0.55 ? 3 : 4) + Math.min(2, rep.extra);
+            for (let i = 0; i < count; i++) weighted.push(s);
+          } else if (s.name === 'Red Fox') {
+            const count = (diff < 0.25 ? 2 : 3) + Math.min(1, rep.extra);
+            for (let i = 0; i < count; i++) weighted.push(s);
+          } else {
+            const count = diff < 0.40 ? 3 : 2;
+            for (let i = 0; i < count; i++) weighted.push(s);
+          }
+        }
+        const spec = weighted[Math.floor(Math.random() * weighted.length)];
+        activePredator = {
+          spec,
+          speed: spec.speed * rep.enemySpeedMult,
+          damage: spec.lethal ? spec.damage : Math.round(spec.damage * rep.enemyDamageMult),
+          leadTriggerX: spec.leadTriggerX + Math.min(45, rep.extra * 12),
+          x: W + 160,
+          frameIdx: 0,
+          animTimer: 0,
+          state: 'run',
+          stateTimer: 0,
+          lungeOffsetY: 0,
+          hasStruck: false,
+          nearMissAwarded: false
+        };
+      }
+
+      function createCrowInstance(offsetX, y) {
+        const diff = getDifficultyProgress();
+        const rep = getReplayScaling();
+        return {
+          x: W + 110 + offsetX,
+          y,
+          baseY: y,
+          vy: 0,
+          speed: (375 + diff * 120) * rep.enemySpeedMult,
+          damage: Math.round((20 + diff * 6) * rep.enemyDamageMult),
+          heightScale: 0.138,
+          minH: 96,
+          state: 'fly',
+          frameIdx: 0,
+          animTimer: 0,
+          hasStruck: false
+        };
+      }
+
+      function spawnCrowWave() {
+        if (nestSequence.active || !assets.crowFrames || assets.crowFrames.length === 0) return;
+        const diff = getDifficultyProgress();
+        const rep = getReplayScaling();
+        const topBound = CANOPY_BAR_HEIGHT + 50;
+        const midLowBound = groundLineY - 120;
+        const y1 = topBound + Math.random() * Math.max(40, (midLowBound - topBound) * 0.72);
+        activeCrows.push(createCrowInstance(0, y1));
+
+        const basePackChance = diff < 0.35 ? 0.18 : (diff < 0.70 ? 0.42 : 0.55);
+        const packChance = Math.min(0.92, basePackChance + rep.extra * 0.18);
+        if (Math.random() < packChance) {
+          const altOffset = y1 < (topBound + midLowBound) * 0.45 ? 145 : -125;
+          const y2 = Math.max(topBound, Math.min(midLowBound, y1 + altOffset));
+          activeCrows.push(createCrowInstance(190 + Math.random() * 80, y2));
+
+          if (rep.extra >= 2 && activeCrows.length < rep.maxCrows && Math.random() < 0.45) {
+            const y3 = topBound + Math.random() * Math.max(40, midLowBound - topBound);
+            activeCrows.push(createCrowInstance(360 + Math.random() * 85, y3));
+          }
+        }
+      }
+
+      function createHawkInstance(offsetX = 0, forcedY = null) {
+        const diff = getDifficultyProgress();
+        const rep = getReplayScaling();
+        const topBound = CANOPY_BAR_HEIGHT + 58;
+        const bottomBound = groundLineY - 90;
+        const y = forcedY !== null
+          ? forcedY
+          : (topBound + Math.random() * Math.max(40, bottomBound - topBound));
+        const baseSpeed = (510 + diff * 200) * rep.enemySpeedMult;
+        return {
+          x: W + 140 + offsetX,
+          y,
+          baseY: y,
+          vy: 0,
+          speed: baseSpeed,
+          damage: Math.round((38 + diff * 10) * rep.enemyDamageMult),
+          heightScale: 0.178,
+          minH: 126,
+          state: 'fly',
+          frameIdx: 0,
+          animTimer: 0,
+          hasStruck: false,
+          nearMissAwarded: false
+        };
+      }
+
+      function spawnHawkWave() {
+        if (nestSequence.active || !assets.hawkFrames || assets.hawkFrames.length === 0) return;
+        const diff = getDifficultyProgress();
+        const rep = getReplayScaling();
+        const topBound = CANOPY_BAR_HEIGHT + 58;
+        const bottomBound = groundLineY - 90;
+        const y1 = topBound + Math.random() * Math.max(40, bottomBound - topBound);
+        activeHawks.push(createHawkInstance(0, y1));
+
+        const pairThreshold = Math.max(0.30, 0.72 - rep.extra * 0.16);
+        const pairChance = Math.min(0.75, 0.25 + rep.extra * 0.14);
+        if (diff >= pairThreshold && Math.random() < pairChance) {
+          const y2 = y1 < (topBound + bottomBound) * 0.5 ? bottomBound - 28 : topBound + 28;
+          activeHawks.push(createHawkInstance(285 + Math.random() * 90, y2));
+        }
+      }
+
+      function getNestTreeMetrics() {
+        const sampleFrame = assets.nestFrames[0];
+        const aspect = sampleFrame ? sampleFrame.width / sampleFrame.height : 0.72;
+        const anchorXRatio = (sampleFrame && sampleFrame._trunkAnchorRatio) ? sampleFrame._trunkAnchorRatio : 0.54;
+        const rootYRatio = (sampleFrame && sampleFrame._rootAnchorRatio) ? sampleFrame._rootAnchorRatio : 0.92;
+
+        const rootTargetY = groundLineY + 12;
+        const topTargetY = CANOPY_BAR_HEIGHT - 14;
+        const treeH = (rootTargetY - topTargetY) / rootYRatio;
+        const treeW = treeH * aspect;
+        const topY = rootTargetY - treeH * rootYRatio;
+
+        const treeX = nestSequence.phase === 'approach' ? nestSequence.x : nestSequence.lockedX;
+        const drawX = treeX - treeW * anchorXRatio;
+        const hollowX = treeX;
+        const hollowY = topY + treeH * 0.51;
+        return { treeW, treeH, topY, treeX, drawX, hollowX, hollowY };
+      }
+
+      function getFlyingOwlHeight() {
+        const { treeH } = getNestTreeMetrics();
+        const nestOwlH = Math.max(106, Math.min(132, (treeH * 0.205) || H * 0.165));
+        const flightOwlH = Math.max(146, Math.min(176, H * 0.215));
+        if (nestSequence.active && nestSequence.phase === 'glide_in') {
+          return flightOwlH + (nestOwlH - flightOwlH) * nestSequence.glideT;
+        }
+        return flightOwlH;
+      }
+
+      function update(dt) {
+        if (screenFlashAlpha > 0) {
+          screenFlashAlpha = Math.max(0, screenFlashAlpha - dt * 1.8);
+        }
+        updateParticles(dt);
+
+        if (gameState !== 'playing' && gameState !== 'reunion') return;
+
+        for (let i = floatingCallouts.length - 1; i >= 0; i--) {
+          const c = floatingCallouts[i];
+          c.y += c.vy * dt;
+          c.alpha -= dt * 1.15;
+          if (c.alpha <= 0) floatingCallouts.splice(i, 1);
+        }
+        if (staggerTimer > 0) {
+          staggerTimer = Math.max(0, staggerTimer - dt);
+        }
+
+        const diff = getDifficultyProgress();
+        const rep = getReplayScaling();
+        const worldScrollSpeed = BASE_SCROLL_SPEED * (1 + diff * 0.24) * rep.scrollMult;
+
+        if (gameState === 'playing') {
+          elapsedTime += dt;
+          const drainRate = PASSIVE_DRAIN_PER_SEC * (1 + diff * 0.18) * rep.drainMult;
+          hp -= drainRate * dt;
+          updateHUD(false);
+
+          if (hp <= 0) {
+            hp = 0;
+            updateHUD(false);
+            gameState = 'gameover';
+            syncMusicPlayback();
+            syncFlightUI();
+
+            if (catchesCount > bestCatchesRecord) {
+              bestCatchesRecord = catchesCount;
+              try { localStorage.setItem('motherOwl_bestCatches', String(bestCatchesRecord)); } catch (_) {}
+            }
+            syncFlightUI();
+
+            if (deathReason === 'bobcat') {
+              menuTitle.textContent = `Ambushed on Flight ${flightLevel}!`;
+              menuSubtitle.textContent = `A bobcat leaped from the undergrowth and caught Mother Owl low (${catchesCount} prey caught). Pull up early when you see a bobcat crouch!`;
+            } else if (deathReason === 'hawk') {
+              menuTitle.textContent = `Struck on Flight ${flightLevel}!`;
+              menuSubtitle.textContent = `A diving red-tailed hawk drained Mother Owl's remaining stamina after ${Math.round(elapsedTime)}s (${catchesCount} prey caught).`;
+            } else if (deathReason === 'predator') {
+              menuTitle.textContent = `Taken Down on Flight ${flightLevel}`;
+              menuSubtitle.textContent = `Predators overwhelmed Mother Owl at ${Math.round(elapsedTime)}s with ${catchesCount} prey caught. Keep your altitude clear when not hunting!`;
+            } else {
+              menuTitle.textContent = `Exhausted on Flight ${flightLevel}`;
+              menuSubtitle.textContent = `Mother Owl caught ${catchesCount} prey over ${Math.round(elapsedTime)}s before running out of stamina. Hunt aerial prey in the sky or swoop low for larger catches!`;
+            }
+            startBtn.textContent = flightLevel > 1 ? `Retry Flight ${flightLevel}` : 'Try Again';
+            menuOverlay.classList.remove('hidden');
+            return;
+          }
+
+          if (!nestSequence.active && elapsedTime >= RUN_DURATION - 4.5) {
+            nestSequence.active = true;
+            nestSequence.lockedX = getTargetNestX();
+            nestSequence.x = W + 240;
+            nestSequence.frameIdx = 0;
+            nestSequence.animTimer = 0;
+            nestSequence.phase = 'approach';
+            nestSequence.glideT = 0;
+            activePrey = null;
+            activeSkyPrey = [];
+            activePredator = null;
+            activeCrows = [];
+            activeHawks = [];
+          }
+        }
+
+        let currentScroll = worldScrollSpeed;
+        if (nestSequence.active) {
+          if (nestSequence.phase === 'approach') {
+            nestSequence.x -= BASE_SCROLL_SPEED * 1.45 * dt;
+            if (nestSequence.x <= nestSequence.lockedX) {
+              nestSequence.x = nestSequence.lockedX;
+              nestSequence.phase = 'glide_in';
+              nestSequence.glideStartX = owl.x;
+              nestSequence.glideStartY = owl.y;
+              nestSequence.glideT = 0;
+              currentScroll = 0;
+            }
+          } else {
+            nestSequence.x = nestSequence.lockedX;
+            currentScroll = 0;
+          }
+        }
+        bgScrollX += currentScroll * dt;
+
+        if (!nestSequence.active || nestSequence.phase === 'approach') {
+          let dy = readInputDy();
+          let directTouchMove = false;
+          if (touchActive && touchTargetY !== null) {
+            const diffY = touchTargetY - owl.y;
+            if (Math.abs(diffY) > 1.5) {
+              dy = Math.max(-1, Math.min(1, diffY / 28));
+              const followRate = Math.min(1, dt * 28);
+              owl.y += diffY * followRate;
+              owl.vy = (diffY * followRate) / Math.max(0.008, dt);
+              directTouchMove = true;
+            } else {
+              dy = 0;
+              owl.y = touchTargetY;
+              owl.vy = 0;
+              directTouchMove = true;
+            }
+          }
+          touchDy = dy;
+          owl.targetDy = dy;
+
+          if (!directTouchMove) {
+            const climbSpeed = 480;
+            const diveSpeed = 520;
+            const targetVy = dy < 0 ? dy * climbSpeed : dy * diveSpeed;
+            owl.vy += (targetVy - owl.vy) * Math.min(1, dt * 20);
+            owl.y += owl.vy * dt;
+          }
+
+          const minY = Math.max(CANOPY_BAR_HEIGHT + 34, H * 0.15);
+          const maxY = groundLineY - 34;
+          if (owl.y < minY) {
+            owl.y = minY;
+            if (owl.vy < 0) owl.vy = 0;
+          }
+          if (owl.y > maxY) {
+            owl.y = maxY;
+            if (owl.vy > 0) owl.vy = 0;
+          }
+
+          const desiredTilt = dy * 0.34;
+          owl.tilt += (desiredTilt - owl.tilt) * Math.min(1, dt * 10);
+
+          if (dy > 0.08) {
+            owl.frameIdx = 4;
+            owl.frameTimer = 0;
+          } else if (dy < -0.08) {
+            const climbRate = Math.max(0.085, 0.12 - Math.abs(dy) * 0.035);
+            owl.frameTimer += dt;
+            if (owl.frameTimer >= climbRate) {
+              owl.frameTimer = 0;
+              owl.frameIdx = (owl.frameIdx + 1) % 4;
+            }
+          } else {
+            owl.frameTimer += dt;
+            if (owl.frameTimer >= 0.15) {
+              owl.frameTimer = 0;
+              owl.frameIdx = (owl.frameIdx + 1) % 4;
+            }
+          }
+        } else if (nestSequence.phase === 'glide_in') {
+          const { hollowX, hollowY, treeW } = getNestTreeMetrics();
+          const rimX = hollowX - treeW * 0.24;
+          const rimY = hollowY - 10;
+
+          nestSequence.glideT = Math.min(1, nestSequence.glideT + dt / 0.52);
+          const t = nestSequence.glideT;
+          const ease = 1 - Math.pow(1 - t, 3);
+
+          const nextX = nestSequence.glideStartX + (rimX - nestSequence.glideStartX) * ease;
+          const nextY = nestSequence.glideStartY + (rimY - nestSequence.glideStartY) * ease;
+          owl.tilt = owl.tilt * (1 - ease);
+
+          owl.frameTimer += dt;
+          if (owl.frameTimer >= 0.07) {
+            owl.frameTimer = 0;
+            owl.frameIdx = (owl.frameIdx + 1) % 4;
+          }
+
+          if (nextX >= rimX - 6 || nestSequence.glideT >= 0.90) {
+            owl.x = rimX;
+            owl.y = rimY;
+            owl.tilt = 0;
+            gameState = 'reunion';
+            nestSequence.phase = 'reunion_anim';
+            nestSequence.frameIdx = 4;
+            nestSequence.animTimer = 0;
+            if (!nestSequence.chimePlayed) {
+              nestSequence.chimePlayed = true;
+              playReunionChime();
+            }
+          } else {
+            owl.x = nextX;
+            owl.y = nextY;
+          }
+        }
+
+        if (owl.invulnTimer > 0) {
+          owl.invulnTimer = Math.max(0, owl.invulnTimer - dt);
+        }
+
+        if (nestSequence.active) {
+          const totalFrames = Math.max(1, assets.nestFrames.length);
+          nestSequence.animTimer += dt;
+
+          if (nestSequence.phase === 'approach' || nestSequence.phase === 'glide_in') {
+            if (nestSequence.animTimer >= 0.24) {
+              nestSequence.animTimer = 0;
+              nestSequence.frameIdx = (nestSequence.frameIdx + 1) % Math.min(4, totalFrames);
+            }
+          } else if (nestSequence.phase === 'reunion_anim') {
+            if (nestSequence.handoffBlend > 0) {
+              nestSequence.handoffBlend = Math.max(0, nestSequence.handoffBlend - dt / 0.08);
+            }
+            const stepDur = 0.13;
+            if (nestSequence.animTimer >= stepDur) {
+              nestSequence.animTimer = 0;
+              if (nestSequence.frameIdx < totalFrames - 1) {
+                nestSequence.frameIdx++;
+                if (nestSequence.frameIdx === Math.floor(totalFrames * 0.72) && !nestSequence.chimePlayed) {
+                  nestSequence.chimePlayed = true;
+                  playReunionChime();
+                }
+              } else {
+                nestSequence.phase = 'complete';
+                if (!nestSequence.chimePlayed) {
+                  nestSequence.chimePlayed = true;
+                  playReunionChime();
+                }
+
+                if (flightLevel > highestFlightCleared) {
+                  highestFlightCleared = flightLevel;
+                  try { localStorage.setItem('motherOwl_highestCleared', String(highestFlightCleared)); } catch (_) {}
+                }
+                if (catchesCount > bestCatchesRecord) {
+                  bestCatchesRecord = catchesCount;
+                  try { localStorage.setItem('motherOwl_bestCatches', String(bestCatchesRecord)); } catch (_) {}
+                }
+                syncFlightUI();
+
+                const nextLevel = flightLevel + 1;
+                const nextTier = getFlightTierInfo(nextLevel);
+                reunionHeading.textContent = `Flight ${flightLevel} Complete!`;
+                reunionStats.textContent = `Mother Owl returned home with ${Math.round(hp)} stamina and ${catchesCount} catches!`;
+                nextFlightPreview.textContent = `Up Next: Flight ${nextLevel} (${nextTier.title}) — ${nextTier.desc}`;
+                playAgainBtn.textContent = `Fly Again • Flight ${nextLevel}`;
+                reunionBanner.classList.remove('hidden');
+              }
+            }
+          }
+        }
+
+        if (!nestSequence.active) {
+          const owlH = getFlyingOwlHeight();
+          const owlBodyCenterX = owl.x;
+          const owlBodyCenterY = owl.y + owlH * 0.02;
+
+          // Ground prey
+          if (!activePrey) {
+            preySpawnTimer -= dt;
+            if (preySpawnTimer <= 0) spawnPrey();
+          } else {
+            const pSpec = activePrey.spec;
+            activePrey.x -= (worldScrollSpeed + pSpec.speed) * dt;
+            activePrey.animTimer += dt;
+            if (activePrey.animTimer >= pSpec.animRate) {
+              activePrey.animTimer = 0;
+              activePrey.frameIdx = (activePrey.frameIdx + 1) % 3;
+            }
+
+            const targetH = Math.max(pSpec.minH || 40, H * pSpec.heightScale);
+            const preyBottomY = groundLineY + (pSpec.name === 'Snake' ? 2 : 4);
+            const preyCenterY = preyBottomY - targetH * 0.5;
+            const beakX = owl.x + owlH * 0.24;
+            const beakY = owl.y + owlH * 0.04;
+            const dxFromBeak = activePrey.x - beakX;
+            const dyFromBeak = Math.abs(beakY - preyCenterY);
+            if (dxFromBeak >= -16 && dxFromBeak <= 50 && dyFromBeak < 44) {
+              hp = Math.min(MAX_HP, hp + pSpec.heal);
+              catchesCount++;
+              updateHUD(true);
+              playSquishCatchSound(false);
+              spawnBurst(activePrey.x, preyCenterY, '#dc2626', 18);
+              addCallout(activePrey.x, preyCenterY - 22, `+${pSpec.heal} ${pSpec.name}`, '#fef08a');
+              activePrey = null;
+              preySpawnTimer = Math.max(2.2, (3.2 - diff * 0.8) + Math.random() * 2.5) * rep.preyIntervalMult;
+            } else if (activePrey.x < -140) {
+              activePrey = null;
+              preySpawnTimer = Math.max(2.0, (2.8 - diff * 0.7) + Math.random() * 2.4) * rep.preyIntervalMult;
+            }
+          }
+
+          // Aerial prey (Chickadee, Warbler, Moth, Dragonfly)
+          skyPreySpawnTimer -= dt;
+          if (skyPreySpawnTimer <= 0 && activeSkyPrey.length < 2) {
+            spawnSkyPrey();
+            skyPreySpawnTimer = (3.4 + Math.random() * 3.4) * rep.preyIntervalMult;
+          }
+
+          if (activeSkyPrey.length > 0) {
+            const beakX = owl.x + owlH * 0.22;
+            const beakY = owl.y + owlH * 0.02;
+
+            for (let i = activeSkyPrey.length - 1; i >= 0; i--) {
+              const sp = activeSkyPrey[i];
+              const sSpec = sp.spec;
+              sp.x -= (worldScrollSpeed * 0.65 + sSpec.speed) * dt;
+              sp.phase += sSpec.bobFreq * dt;
+              const minSkyY = CANOPY_BAR_HEIGHT + 44;
+              const maxSkyY = groundLineY - 96;
+              sp.y = Math.max(minSkyY, Math.min(maxSkyY, sp.baseY + Math.sin(sp.phase) * sSpec.bobAmp));
+
+              sp.animTimer += dt;
+              if (sp.animTimer >= sSpec.animRate) {
+                sp.animTimer = 0;
+                const rowFrames = assets.skyPreyRows[sSpec.row];
+                const len = (rowFrames && rowFrames.length) ? rowFrames.length : 5;
+                sp.frameIdx = (sp.frameIdx + 1) % len;
+              }
+
+              const dxFromBeak = sp.x - beakX;
+              const dyFromBeak = Math.abs(beakY - sp.y);
+              if (dxFromBeak >= -24 && dxFromBeak <= 52 && dyFromBeak < 44) {
+                hp = Math.min(MAX_HP, hp + sSpec.heal);
+                catchesCount++;
+                updateHUD(true);
+                playSquishCatchSound(sSpec.isInsect);
+                spawnBurst(sp.x, sp.y, sSpec.burstColor, sSpec.isInsect ? 12 : 16);
+                addCallout(sp.x, sp.y - 20, `+${sSpec.heal} ${sSpec.name}`, sSpec.calloutColor);
+                activeSkyPrey.splice(i, 1);
+                continue;
+              }
+
+              if (sp.x < -120) {
+                activeSkyPrey.splice(i, 1);
+              }
+            }
+          }
+
+          // Ground predators
+          if (!activePredator) {
+            predatorSpawnTimer -= dt;
+            if (predatorSpawnTimer <= 0) spawnPredator();
+          } else {
+            const prSpec = activePredator.spec;
+            const prSpeed = activePredator.speed || prSpec.speed;
+            const prDamage = activePredator.damage || prSpec.damage;
+            const prLeadX = activePredator.leadTriggerX || prSpec.leadTriggerX;
+            activePredator.x -= (worldScrollSpeed + prSpeed) * dt;
+
+            const distX = activePredator.x - owlBodyCenterX;
+            const heightAboveGround = groundLineY - owlBodyCenterY;
+
+            if (activePredator.state === 'run') {
+              activePredator.animTimer += dt;
+              if (activePredator.animTimer >= prSpec.animRate) {
+                activePredator.animTimer = 0;
+                activePredator.frameIdx = (activePredator.frameIdx + 1) % 3;
+              }
+              if (
+                !activePredator.hasStruck &&
+                distX > 35 &&
+                distX <= prLeadX &&
+                heightAboveGround <= prSpec.reachHeight
+              ) {
+                activePredator.state = 'windup';
+                activePredator.stateTimer = Math.max(0.08, 0.12 - rep.extra * 0.008);
+                activePredator.frameIdx = 3;
+              }
+            } else if (activePredator.state === 'windup') {
+              activePredator.stateTimer -= dt;
+              if (activePredator.stateTimer <= 0) {
+                activePredator.state = 'lunge';
+                activePredator.stateTimer = 0.30;
+                activePredator.frameIdx = 4;
+              }
+            } else if (activePredator.state === 'lunge') {
+              activePredator.stateTimer -= dt;
+              const progress = 1 - Math.max(0, activePredator.stateTimer / 0.30);
+              activePredator.lungeOffsetY = Math.sin(progress * Math.PI) * prSpec.lungeLift;
+
+              const rect = getPredatorRect(activePredator);
+              if (rect && !activePredator.hasStruck && owl.invulnTimer <= 0) {
+                const strikeCenterX = rect.centerX - rect.w * 0.14;
+                const strikeCenterY = rect.y + rect.h * 0.36;
+                const dxHit = Math.abs(owlBodyCenterX - strikeCenterX);
+                const dyHit = Math.abs(owlBodyCenterY - strikeCenterY);
+
+                if (dxHit < 54 && dyHit < 46) {
+                  activePredator.hasStruck = true;
+                  if (prSpec.lethal) {
+                    hp = 0;
+                    deathReason = 'bobcat';
+                    screenFlashColor = '185, 28, 28';
+                    screenFlashAlpha = 0.65;
+                    updateHUD(false);
+                    playPredatorHitSound();
+                    spawnBurst(owlBodyCenterX, owlBodyCenterY, '#ef4444', 28);
+                    return;
+                  } else {
+                    hp = Math.max(0, hp - prDamage);
+                    if (hp <= 0) deathReason = 'predator';
+                    owl.invulnTimer = 1.1;
+                    owl.vy = -250;
+                    screenFlashColor = '220, 38, 38';
+                    screenFlashAlpha = 0.42;
+                    updateHUD(false);
+                    playPredatorHitSound();
+                    spawnBurst(owlBodyCenterX, owlBodyCenterY, '#ef4444', 18);
+                    addCallout(owlBodyCenterX, owlBodyCenterY - 30, `-${prDamage} ${prSpec.name}!`, '#fca5a5');
+                  }
+                } else if (
+                  !activePredator.nearMissAwarded &&
+                  dxHit < 58 &&
+                  dyHit >= 46 &&
+                  dyHit < 82
+                ) {
+                  activePredator.nearMissAwarded = true;
+                  hp = Math.min(MAX_HP, hp + 4);
+                  updateHUD(true);
+                  addCallout(owlBodyCenterX, owlBodyCenterY - 34, 'Close Dodge +4', '#bbf7d0');
+                }
+              }
+
+              if (activePredator.stateTimer <= 0) {
+                activePredator.state = 'recover';
+                activePredator.lungeOffsetY = 0;
+                activePredator.frameIdx = 0;
+              }
+            } else {
+              activePredator.animTimer += dt;
+              if (activePredator.animTimer >= prSpec.animRate) {
+                activePredator.animTimer = 0;
+                activePredator.frameIdx = (activePredator.frameIdx + 1) % 3;
+              }
+            }
+
+            if (activePredator.x < -220) {
+              activePredator = null;
+              predatorSpawnTimer = Math.max(1.8, ((6.4 - diff * 3.2) + Math.random() * 3.4) * rep.spawnIntervalMult);
+            }
+          }
+
+          // Crows
+          crowSpawnTimer -= dt;
+          if (crowSpawnTimer <= 0 && activeCrows.length < rep.maxCrows) {
+            spawnCrowWave();
+            const diffScale = Math.max(0.45, 1 - diff * 0.50);
+            crowSpawnTimer = Math.max(2.6, (6.8 + Math.random() * 4.2) * diffScale * rep.spawnIntervalMult);
+          }
+
+          if (activeCrows.length > 0) {
+            const hasAttackSheet = assets.crowAttackFrames && assets.crowAttackFrames.length > 0;
+            for (let i = activeCrows.length - 1; i >= 0; i--) {
+              const crow = activeCrows[i];
+              const dxToOwl = crow.x - owlBodyCenterX;
+              const dyToOwl = owlBodyCenterY - crow.y;
+
+              if (
+                crow.state === 'fly' &&
+                hasAttackSheet &&
+                !crow.hasStruck &&
+                dxToOwl > 40 &&
+                dxToOwl <= 390 + Math.min(70, rep.extra * 18) &&
+                dyToOwl >= -15
+              ) {
+                crow.state = 'dive';
+                crow.frameIdx = 0;
+                crow.animTimer = 0;
+              }
+
+              if (crow.state === 'dive') {
+                crow.x -= (crow.speed * 1.24) * dt;
+                const desiredVy = dxToOwl > 12 ? Math.max(135, Math.min(430, (dyToOwl / Math.max(40, dxToOwl)) * 490 + 110)) : 75;
+                crow.vy += (desiredVy - crow.vy) * Math.min(1, dt * 11);
+                crow.y = Math.min(groundLineY - 38, crow.y + crow.vy * dt);
+
+                crow.animTimer += dt;
+                if (crow.animTimer >= 0.075) {
+                  crow.animTimer = 0;
+                  if (crow.frameIdx < assets.crowAttackFrames.length - 1) {
+                    crow.frameIdx++;
+                  } else {
+                    crow.state = 'recover';
+                    crow.frameIdx = Math.min(assets.crowAttackFrames.length - 1, 4);
+                  }
+                }
+              } else if (crow.state === 'recover') {
+                crow.x -= crow.speed * dt;
+                const targetRecoverY = Math.min(crow.baseY, (H * 0.56) - 42);
+                const pullVy = (targetRecoverY - crow.y) * 3.2;
+                crow.vy += (pullVy - crow.vy) * Math.min(1, dt * 8);
+                crow.y += crow.vy * dt;
+
+                crow.animTimer += dt;
+                if (crow.animTimer >= 0.085) {
+                  crow.animTimer = 0;
+                  if (hasAttackSheet && crow.frameIdx < assets.crowAttackFrames.length - 1) {
+                    crow.frameIdx++;
+                  } else {
+                    crow.state = 'fly';
+                    crow.frameIdx = 0;
+                  }
+                }
+              } else {
+                if (dxToOwl > 120 && dxToOwl < 520) {
+                  crow.y += Math.max(-95, Math.min(95, dyToOwl * 0.85)) * dt;
+                }
+                crow.x -= crow.speed * dt;
+                crow.animTimer += dt;
+                if (crow.animTimer >= 0.08) {
+                  crow.animTimer = 0;
+                  crow.frameIdx = (crow.frameIdx + 1) % assets.crowFrames.length;
+                }
+              }
+
+              const crowH = Math.max(crow.minH, H * crow.heightScale);
+              if (
+                !crow.hasStruck &&
+                owl.invulnTimer <= 0 &&
+                Math.abs(owlBodyCenterX - crow.x) < 50 &&
+                Math.abs(owlBodyCenterY - crow.y) < crowH * 0.40
+              ) {
+                crow.hasStruck = true;
+                hp = Math.max(0, hp - crow.damage);
+                if (hp <= 0) deathReason = 'predator';
+                owl.invulnTimer = 0.85;
+                owl.vy = owlBodyCenterY <= crow.y ? -210 : 210;
+                screenFlashColor = '220, 38, 38';
+                screenFlashAlpha = 0.38;
+                updateHUD(false);
+                playPredatorHitSound();
+                spawnBurst(crow.x, crow.y, '#27272a', 14);
+                addCallout(owlBodyCenterX, owlBodyCenterY - 28, `-${crow.damage} Crow`, '#fca5a5');
+              }
+
+              if (crow.x < -180) {
+                activeCrows.splice(i, 1);
+              }
+            }
+          }
+
+          // Hawks
+          if (elapsedTime >= rep.hawkFirstSpawn) {
+            hawkSpawnTimer -= dt;
+            if (hawkSpawnTimer <= 0 && activeHawks.length < rep.maxHawks) {
+              spawnHawkWave();
+              hawkSpawnTimer = Math.max(3.2, ((9.0 - diff * 4.0) + Math.random() * 3.5) * rep.spawnIntervalMult);
+            }
+          }
+
+          if (activeHawks.length > 0) {
+            const hasDownSheet = assets.hawkAttackDownFrames && assets.hawkAttackDownFrames.length > 0;
+            const hasUpSheet = assets.hawkAttackUpFrames && assets.hawkAttackUpFrames.length > 0;
+
+            for (let i = activeHawks.length - 1; i >= 0; i--) {
+              const hawk = activeHawks[i];
+              const dxToOwl = hawk.x - owlBodyCenterX;
+              const dyToOwl = owlBodyCenterY - hawk.y;
+
+              if (
+                hawk.state === 'fly' &&
+                !hawk.hasStruck &&
+                dxToOwl > 50 &&
+                dxToOwl <= 450 + Math.min(70, rep.extra * 18)
+              ) {
+                if (dyToOwl >= 14 && hasDownSheet) {
+                  hawk.state = 'attack_down';
+                  hawk.frameIdx = 0;
+                  hawk.animTimer = 0;
+                } else if (dyToOwl <= -14 && hasUpSheet) {
+                  hawk.state = 'attack_up';
+                  hawk.frameIdx = 0;
+                  hawk.animTimer = 0;
+                }
+              }
+
+              if (hawk.state === 'attack_down') {
+                hawk.x -= (hawk.speed * 1.28) * dt;
+                const desiredVy = dxToOwl > 15
+                  ? Math.max(185, Math.min(530, (dyToOwl / Math.max(45, dxToOwl)) * 580 + 125))
+                  : 85;
+                hawk.vy += (desiredVy - hawk.vy) * Math.min(1, dt * 12);
+                hawk.y = Math.min(groundLineY - 40, hawk.y + hawk.vy * dt);
+
+                hawk.animTimer += dt;
+                if (hawk.animTimer >= 0.062) {
+                  hawk.animTimer = 0;
+                  if (hasDownSheet && hawk.frameIdx < assets.hawkAttackDownFrames.length - 1) {
+                    hawk.frameIdx++;
+                  } else {
+                    hawk.state = 'recover';
+                    hawk.frameIdx = 0;
+                  }
+                }
+              } else if (hawk.state === 'attack_up') {
+                hawk.x -= (hawk.speed * 1.28) * dt;
+                const desiredVy = dxToOwl > 15
+                  ? Math.max(-530, Math.min(-185, (dyToOwl / Math.max(45, dxToOwl)) * 580 - 125))
+                  : -85;
+                hawk.vy += (desiredVy - hawk.vy) * Math.min(1, dt * 12);
+                hawk.y = Math.max(CANOPY_BAR_HEIGHT + 44, hawk.y + hawk.vy * dt);
+
+                hawk.animTimer += dt;
+                if (hawk.animTimer >= 0.062) {
+                  hawk.animTimer = 0;
+                  if (hasUpSheet && hawk.frameIdx < assets.hawkAttackUpFrames.length - 1) {
+                    hawk.frameIdx++;
+                  } else {
+                    hawk.state = 'recover';
+                    hawk.frameIdx = 0;
+                  }
+                }
+              } else if (hawk.state === 'recover') {
+                hawk.x -= hawk.speed * dt;
+                const pullVy = (hawk.baseY - hawk.y) * 3.4;
+                hawk.vy += (pullVy - hawk.vy) * Math.min(1, dt * 8);
+                hawk.y += hawk.vy * dt;
+
+                hawk.animTimer += dt;
+                if (hawk.animTimer >= 0.07) {
+                  hawk.animTimer = 0;
+                  hawk.frameIdx = (hawk.frameIdx + 1) % assets.hawkFrames.length;
+                }
+              } else {
+                hawk.x -= hawk.speed * dt;
+                hawk.animTimer += dt;
+                if (hawk.animTimer >= 0.062) {
+                  hawk.animTimer = 0;
+                  hawk.frameIdx = (hawk.frameIdx + 1) % assets.hawkFrames.length;
+                }
+              }
+
+              const hawkH = Math.max(hawk.minH, H * hawk.heightScale);
+              if (
+                !hawk.hasStruck &&
+                owl.invulnTimer <= 0 &&
+                Math.abs(owlBodyCenterX - hawk.x) < 52 &&
+                Math.abs(owlBodyCenterY - hawk.y) < hawkH * 0.40
+              ) {
+                hawk.hasStruck = true;
+                hp = Math.max(0, hp - hawk.damage);
+                if (hp <= 0) deathReason = 'hawk';
+                owl.invulnTimer = 1.1;
+                staggerTimer = 0.35;
+                owl.vy = owlBodyCenterY <= hawk.y ? -270 : 270;
+                screenFlashColor = '220, 38, 38';
+                screenFlashAlpha = 0.52;
+                updateHUD(false);
+                playPredatorHitSound();
+                spawnBurst(hawk.x, hawk.y, '#b45309', 22);
+                addCallout(owlBodyCenterX, owlBodyCenterY - 34, `-${hawk.damage} Hawk Strike!`, '#fca5a5');
+              } else if (
+                !hawk.hasStruck &&
+                !hawk.nearMissAwarded &&
+                Math.abs(owlBodyCenterX - hawk.x) < 56 &&
+                Math.abs(owlBodyCenterY - hawk.y) >= hawkH * 0.40 &&
+                Math.abs(owlBodyCenterY - hawk.y) < hawkH * 0.66
+              ) {
+                hawk.nearMissAwarded = true;
+                hp = Math.min(MAX_HP, hp + 4);
+                updateHUD(true);
+                addCallout(owlBodyCenterX, owlBodyCenterY - 34, 'Close Dodge +4', '#bbf7d0');
+              }
+
+              if (hawk.x < -190) {
+                activeHawks.splice(i, 1);
+              }
+            }
+          }
+        }
+      }
+
+      function drawBackground() {
+        const tile = assets.bgTile || assets.bg;
+        if (!tile) {
+          const grad = ctx.createLinearGradient(0, 0, 0, H);
+          grad.addColorStop(0, '#2a4733');
+          grad.addColorStop(0.75, '#4b6647');
+          grad.addColorStop(1, '#5c4d3c');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, W, H);
+          return;
+        }
+
+        const natW = tile.width || tile.naturalWidth;
+        const natH = tile.height || tile.naturalHeight;
+        const scale = H / natH;
+        const drawH = natH * scale;
+        const groundLift = Math.max(0, (H * 0.875) - groundLineY);
+        const drawY = H - drawH - groundLift;
+        const drawW = natW * scale;
+        const offset = ((bgScrollX % drawW) + drawW) % drawW;
+
+        if (groundLift > 0) {
+          ctx.fillStyle = '#5c4d3c';
+          ctx.fillRect(0, drawY + drawH - 2, W, H - (drawY + drawH) + 4);
+        }
+
+        let startX = -offset;
+        while (startX < W) {
+          ctx.drawImage(tile, startX, drawY, drawW + 1, drawH);
+          startX += drawW;
+        }
+      }
+
+      function drawTopCanopyBar() {
+        ctx.save();
+        ctx.fillStyle = '#2d4f36';
+        ctx.fillRect(0, 0, W, CANOPY_BAR_HEIGHT);
+
+        ctx.strokeStyle = '#172b1c';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(0, CANOPY_BAR_HEIGHT);
+        ctx.lineTo(W, CANOPY_BAR_HEIGHT);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawNestTree() {
+        if (!nestSequence.active) return;
+        const frames = assets.nestFrames;
+        const frame = frames[nestSequence.frameIdx] || frames[0];
+        if (!frame) return;
+
+        const { treeW, treeH, topY, drawX, hollowX, hollowY } = getNestTreeMetrics();
+
+        ctx.drawImage(frame, drawX, topY, treeW, treeH);
+
+        if (nestSequence.phase === 'reunion_anim' || nestSequence.phase === 'complete') {
+          const glow = ctx.createRadialGradient(hollowX, hollowY, 6, hollowX, hollowY, treeW * 0.24);
+          glow.addColorStop(0, 'rgba(255, 224, 150, 0.24)');
+          glow.addColorStop(1, 'rgba(255, 224, 150, 0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(hollowX, hollowY, treeW * 0.24, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function drawPrey() {
+        if (!activePrey) return;
+        const row = assets.preyRows[activePrey.spec.row];
+        const frame = row && row[activePrey.frameIdx];
+        if (!frame) return;
+
+        const targetH = Math.max(activePrey.spec.minH || 40, H * activePrey.spec.heightScale);
+        const targetW = targetH * (frame.width / frame.height);
+        const drawX = activePrey.x - targetW * 0.5;
+        const sinkOffset = activePrey.spec.name === 'Snake' ? 2 : 4;
+        const drawY = groundLineY - targetH + sinkOffset;
+
+        ctx.drawImage(frame, drawX, drawY, targetW, targetH);
+      }
+
+      function drawSkyPrey() {
+        if (!activeSkyPrey || activeSkyPrey.length === 0) return;
+        for (const sp of activeSkyPrey) {
+          const row = assets.skyPreyRows[sp.spec.row];
+          if (!row || row.length === 0) continue;
+          const frame = row[sp.frameIdx] || row[0];
+          if (!frame) continue;
+
+          const targetH = Math.max(sp.spec.minH || 38, H * sp.spec.heightScale);
+          const targetW = targetH * (frame.width / frame.height);
+          const tilt = Math.cos(sp.phase) * (sp.spec.isInsect ? 0.14 : 0.10);
+
+          ctx.save();
+          ctx.translate(sp.x, sp.y);
+          ctx.rotate(tilt);
+          ctx.drawImage(frame, -targetW * 0.5, -targetH * 0.5, targetW, targetH);
+          ctx.restore();
+        }
+      }
+
+      function getPredatorRect(pred) {
+        if (!pred) return null;
+        const row = assets.predatorRows[pred.spec.row];
+        const frame = row && (row[pred.frameIdx] || row[0]);
+        if (!frame || !frame._hasVisible) return null;
+
+        const h = Math.max(pred.spec.minH || 110, H * pred.spec.heightScale);
+        const w = h * (frame.width / frame.height);
+        const x = pred.x - w * 0.5;
+        const y = groundLineY - h + 7 - pred.lungeOffsetY;
+        return { frame, x, y, w, h, centerX: x + w * 0.5, centerY: y + h * 0.5 };
+      }
+
+      function drawPredator() {
+        const rect = getPredatorRect(activePredator);
+        if (!rect) return;
+        ctx.drawImage(rect.frame, rect.x, rect.y, rect.w, rect.h);
+      }
+
+      function drawCrows() {
+        if (!activeCrows || activeCrows.length === 0) return;
+        for (const crow of activeCrows) {
+          const useAttack =
+            (crow.state === 'dive' || crow.state === 'recover') &&
+            assets.crowAttackFrames &&
+            assets.crowAttackFrames.length > 0;
+          const sheet = useAttack ? assets.crowAttackFrames : assets.crowFrames;
+          if (!sheet || sheet.length === 0) continue;
+          const frame = sheet[crow.frameIdx] || sheet[0];
+          if (!frame) continue;
+          const targetH = Math.max(crow.minH, H * crow.heightScale);
+          const targetW = targetH * (frame.width / frame.height);
+          const drawX = crow.x - targetW * 0.5;
+          const drawY = crow.y - targetH * 0.5;
+          ctx.save();
+          if (crow.state === 'dive') {
+            ctx.translate(crow.x, crow.y);
+            ctx.rotate(-0.22);
+            ctx.drawImage(frame, -targetW * 0.5, -targetH * 0.5, targetW, targetH);
+          } else {
+            ctx.drawImage(frame, drawX, drawY, targetW, targetH);
+          }
+          ctx.restore();
+        }
+      }
+
+      function drawTwilightAtmosphere() {
+        const diff = getDifficultyProgress();
+        const rep = getReplayScaling();
+        const baseTwilight = diff > 0.25 ? (diff - 0.25) * 0.24 : 0;
+        const twilightAlpha = Math.min(0.32, rep.twilightFloor + baseTwilight);
+        if (twilightAlpha <= 0.005) return;
+        ctx.save();
+        ctx.fillStyle = `rgba(14, 24, 48, ${twilightAlpha.toFixed(3)})`;
+        ctx.fillRect(0, CANOPY_BAR_HEIGHT, W, H - CANOPY_BAR_HEIGHT);
+        ctx.restore();
+      }
+
+      function drawCallouts() {
+        if (floatingCallouts.length === 0) return;
+        ctx.save();
+        ctx.font = 'bold 15px Baskerville, Georgia, serif';
+        ctx.textAlign = 'center';
+        for (const c of floatingCallouts) {
+          ctx.globalAlpha = Math.max(0, c.alpha);
+          ctx.fillStyle = 'rgba(24, 16, 10, 0.78)';
+          ctx.fillText(c.text, c.x + 1, c.y + 1);
+          ctx.fillStyle = c.color;
+          ctx.fillText(c.text, c.x, c.y);
+        }
+        ctx.restore();
+      }
+
+      function drawHawks() {
+        if (!activeHawks || activeHawks.length === 0) return;
+        for (const hawk of activeHawks) {
+          let sheet = assets.hawkFrames;
+          let tiltAngle = 0;
+          if (hawk.state === 'attack_down' && assets.hawkAttackDownFrames && assets.hawkAttackDownFrames.length > 0) {
+            sheet = assets.hawkAttackDownFrames;
+            tiltAngle = -0.22;
+          } else if (hawk.state === 'attack_up' && assets.hawkAttackUpFrames && assets.hawkAttackUpFrames.length > 0) {
+            sheet = assets.hawkAttackUpFrames;
+            tiltAngle = 0.22;
+          }
+          if (!sheet || sheet.length === 0) continue;
+          const frame = sheet[hawk.frameIdx] || sheet[0];
+          if (!frame) continue;
+          const targetH = Math.max(hawk.minH, H * hawk.heightScale);
+          const targetW = targetH * (frame.width / frame.height);
+          ctx.save();
+          ctx.translate(hawk.x, hawk.y);
+          if (tiltAngle !== 0) {
+            ctx.rotate(tiltAngle);
+          }
+          ctx.drawImage(frame, -targetW * 0.5, -targetH * 0.5, targetW, targetH);
+          ctx.restore();
+        }
+      }
+
+      function drawOwl() {
+        if (nestSequence.active && (nestSequence.phase === 'reunion_anim' || nestSequence.phase === 'complete')) {
+          return;
+        }
+
+        const frame = assets.owlFrames[owl.frameIdx] || assets.owlFrames[0];
+        if (!frame) return;
+
+        if (owl.invulnTimer > 0 && Math.floor(owl.invulnTimer * 16) % 2 === 0) {
+          return;
+        }
+
+        const targetH = getFlyingOwlHeight();
+        const targetW = targetH * (frame.width / frame.height);
+
+        ctx.save();
+        ctx.translate(owl.x, owl.y);
+        ctx.rotate(owl.tilt);
+        ctx.drawImage(frame, -targetW * 0.5, -targetH * 0.5, targetW, targetH);
+        ctx.restore();
+      }
+
+      function render() {
+        ctx.clearRect(0, 0, W, H);
+        drawBackground();
+        drawTwilightAtmosphere();
+        drawNestTree();
+        drawPrey();
+        drawSkyPrey();
+        drawPredator();
+        drawCrows();
+        drawHawks();
+        drawOwl();
+        drawParticles();
+        drawCallouts();
+        drawTopCanopyBar();
+
+        if (screenFlashAlpha > 0) {
+          ctx.fillStyle = `rgba(${screenFlashColor}, ${screenFlashAlpha.toFixed(3)})`;
+          ctx.fillRect(0, 0, W, H);
+        }
+      }
+
+      let lastTs = 0;
+      function loop(ts) {
+        if (!lastTs) lastTs = ts;
+        const dt = Math.min(0.05, (ts - lastTs) / 1000);
+        lastTs = ts;
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      async function init() {
+        owl.x = getFlightOwlX();
+        owl.y = H * 0.36;
+        syncFlightUI();
+        updateHUD(false);
+        requestAnimationFrame(loop);
+
+        const [iconLoaded, bgImg, owlImg, crowImg, crowAttackImg, hawkImg, hawkDownImg, hawkUpImg, preyImg, skyPreyImg, fisherImg, bobcatImg, foxImg, nestPart1, nestPart2] = await Promise.all([
+          loadImageMultiPath(['mother-owl-icon.jpg', 'mother-owl-icon.png', 'icon.jpg', 'icon.png']),
+          loadImageMultiPath(['bg-catskills.jpg', 'bg-catskills.png']),
+          loadImageMultiPath(['owl-sheet.jpg', 'owl-sheet.png']),
+          loadImageMultiPath(['crow-sheet.jpg', 'crow-sheet.png']),
+          loadImageMultiPath(['crow-attack.jpg', 'crow-attack.png']),
+          loadImageMultiPath(['hawk-sheet.jpg', 'hawk-sheet.png']),
+          loadImageMultiPath(['hawk-attack-down.jpg', 'hawk-attack-down.png']),
+          loadImageMultiPath(['hawk-attack-up.jpg', 'hawk-attack-up.png']),
+          loadImageMultiPath(['prey-sheet.jpg', 'prey-sheet.png']),
+          loadImageMultiPath(['sky-prey-sheet.jpg', 'sky-prey-sheet.png', 'sky-prey.jpg', 'sky-prey.png']),
+          loadImageMultiPath(['fisher.jpg', 'fisher.png']),
+          loadImageMultiPath(['bobcat.jpg', 'bobcat.png']),
+          loadImageMultiPath(['red-fox.jpg', 'red-fox.png']),
+          loadImageMultiPath(['nest-tree-sheet-1.jpg', 'nest-tree-sheet-1.png']),
+          loadImageMultiPath(['nest-tree-sheet-2.jpg', 'nest-tree-sheet-2.png'])
+        ]);
+
+        if (iconLoaded) {
+          cardIconImg.src = iconLoaded.src;
+          cardIconWrap.style.display = 'block';
+        }
+
+        if (bgImg) {
+          assets.bg = bgImg;
+          assets.bgTile = buildSeamlessPanorama(bgImg);
+        }
+
+        if (owlImg) {
+          const cleanOwl = removeOuterBackground(owlImg);
+          assets.owlFrames = normalizeOwlFrames(cleanOwl, 2, 3);
+        }
+
+        if (crowImg) {
+          const cleanCrow = removeOuterBackground(crowImg);
+          assets.crowFrames = normalizeOwlFrames(cleanCrow, 2, 3, 18);
+        }
+
+        if (crowAttackImg) {
+          const cleanCrowAttack = removeOuterBackground(crowAttackImg, 'white');
+          assets.crowAttackFrames = normalizeOwlFrames(cleanCrowAttack, 2, 3);
+        }
+
+        if (hawkImg) {
+          const cleanHawk = removeOuterBackground(hawkImg, 'white');
+          assets.hawkFrames = normalizeOwlFrames(cleanHawk, 2, 3, 14);
+        }
+
+        if (hawkDownImg) {
+          const cleanHawkDown = removeOuterBackground(hawkDownImg, 'white');
+          assets.hawkAttackDownFrames = normalizeOwlFrames(cleanHawkDown, 2, 3, 14);
+        }
+
+        if (hawkUpImg) {
+          const cleanHawkUp = removeOuterBackground(hawkUpImg, 'white');
+          assets.hawkAttackUpFrames = normalizeOwlFrames(cleanHawkUp, 2, 3, 14);
+        }
+
+        if (preyImg) {
+          const cleanPrey = removeOuterBackground(preyImg);
+          assets.preyRows = sliceByRowIslands(cleanPrey, 4, 3);
+        }
+
+        if (skyPreyImg) {
+          const cleanSkyPrey = removeOuterBackground(skyPreyImg, 'white');
+          const rawSkyRows = sliceByRowIslands(cleanSkyPrey, 4, 5);
+          assets.skyPreyRows = rawSkyRows.map((row) => normalizeCenteredRowFrames(row));
+        }
+
+        const countVisiblePixels = (can) => {
+          if (!can || can.width <= 2 || can.height <= 2) return 0;
+          const d = can.getContext('2d').getImageData(0, 0, can.width, can.height).data;
+          let count = 0;
+          for (let i = 3; i < d.length; i += 4) {
+            if (d[i] > 40) count++;
+          }
+          return count;
+        };
+
+        const extractSinglePredatorFrames = (img) => {
+          if (!img) return [];
+          const clean = removeOuterBackground(img, 'black');
+          const islands = sliceByRowIslands(clean, 1, 5)[0] || [];
+          const valid = islands.filter((fr) => countVisiblePixels(fr) > 25);
+          if (valid.length === 0) return [];
+          const mapped = islands.map((fr) => (countVisiblePixels(fr) > 25 ? fr : valid[0]));
+          return normalizePredatorRowFrames(mapped);
+        };
+
+        const separatePredRows = [
+          extractSinglePredatorFrames(fisherImg),
+          extractSinglePredatorFrames(bobcatImg),
+          extractSinglePredatorFrames(foxImg)
+        ];
+
+        if (separatePredRows.some((r) => r.length === 0)) {
+          const predImg = await loadImageMultiPath(['ground-predators.jpg', 'ground-predators.png']);
+          if (predImg) {
+            const cleanPred = removeOuterBackground(predImg, 'black');
+            const rawRows = sliceByRowIslands(cleanPred, 3, 5);
+            const sheetRows = rawRows.map((row) => {
+              const valid = row.filter((fr) => countVisiblePixels(fr) > 25);
+              if (valid.length === 0) return [];
+              const mapped = row.map((fr) => (countVisiblePixels(fr) > 25 ? fr : valid[0]));
+              return normalizePredatorRowFrames(mapped);
+            });
+            assets.predatorRows = [0, 1, 2].map((r) =>
+              separatePredRows[r].length > 0 ? separatePredRows[r] : (sheetRows[r] || [])
+            );
+          } else {
+            assets.predatorRows = separatePredRows;
+          }
+        } else {
+          assets.predatorRows = separatePredRows;
+        }
+
+        assets.nestFrames = buildLockedNestFrames(nestPart1, nestPart2);
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
